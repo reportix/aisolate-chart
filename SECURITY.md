@@ -12,9 +12,9 @@ vulnerability, whatever the component. Where each guarantee is enforced: AIsolat
   names, or the egress proxy reaching more than the hostnames it is given.
 - A pod that does not run restricted on a read-only root, or an image not pinned by digest while `allowTags`
   is unset.
-- A generated Secret (the database password, the audit ingest key, the credentials key) handed to a pod it is
-  not meant for, or rendered where a reader of ConfigMaps can see it; the controller's settings or the proxy's
-  configuration in a ConfigMap.
+- A generated Secret (the database password, the audit ingest key, the credentials key, the master key of the
+  person keys) handed to a pod it is not meant for, or rendered where a reader of ConfigMaps can see it; the
+  controller's settings or the proxy's configuration in a ConfigMap.
 - A route from outside the namespace to a port the design keeps inside it: the backend's ingest port, the
   management port, a discovery or tool server pod reached around the ingress controller.
 - A Role granting a component more than it uses.

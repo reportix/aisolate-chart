@@ -27,17 +27,22 @@ imagePullSecrets:
 
 {{/* The keys the chart generates, each kept across upgrades: the existing Secret's on an upgrade, else a new random one. Kept
      on the root context, so the Secret and every pod's checksum agree within one render. .name: db (the backend database's
-     password), audit (the ingest key: the controller derives each airlock's token from it, the backend checks it) or
-     credentials (what the backend seals typed API keys and passwords with). */}}
+     password), audit (the ingest key: the controller derives each airlock's token from it, the backend checks it),
+     credentials (what the backend seals typed API keys and passwords with) or keys (the master key the backend wraps every
+     person's keys under). The backend derives nothing from the master key: it is the 32 bytes themselves, in base64, so its
+     entry counts bytes where the others count characters. */}}
 {{- define "aisolate.generated" -}}
 {{- $r := index (dict
     "db" (dict "secret" "db" "key" "password" "length" 32)
     "audit" (dict "secret" "audit-ingest" "key" "key" "length" 48)
-    "credentials" (dict "secret" "credentials-key" "key" "key" "length" 64)) .name -}}
+    "credentials" (dict "secret" "credentials-key" "key" "key" "length" 64)
+    "keys" (dict "secret" "audit-key" "key" "key" "bytes" 32)) .name -}}
 {{- $id := print "aisolateGenerated" .name -}}
 {{- if not (hasKey .root $id) -}}
 {{- $data := (lookup "v1" "Secret" .root.Release.Namespace $r.secret).data | default dict -}}
-{{- $_ := set .root $id (ternary (index $data $r.key | default "" | b64dec) (randAlphaNum (int $r.length)) (hasKey $data $r.key)) -}}
+{{- $new := "" -}}
+{{- if hasKey $r "bytes" -}}{{- $new = randBytes (int $r.bytes) -}}{{- else -}}{{- $new = randAlphaNum (int $r.length) -}}{{- end -}}
+{{- $_ := set .root $id (ternary (index $data $r.key | default "" | b64dec) $new (hasKey $data $r.key)) -}}
 {{- end -}}
 {{- index .root $id -}}
 {{- end -}}
@@ -46,7 +51,7 @@ imagePullSecrets:
      and the chart cannot read it: no annotation then (.existing is that value). */}}
 {{- define "aisolate.rollOn" -}}
 {{- if not .existing -}}
-checksum/{{ index (dict "db" "db-password" "audit" "audit-ingest-key" "credentials" "credentials-key") .name }}: {{ include "aisolate.generated" . | sha256sum | trunc 12 | quote }}
+checksum/{{ index (dict "db" "db-password" "audit" "audit-ingest-key" "credentials" "credentials-key" "keys" "audit-key") .name }}: {{ include "aisolate.generated" . | sha256sum | trunc 12 | quote }}
 {{- end -}}
 {{- end -}}
 

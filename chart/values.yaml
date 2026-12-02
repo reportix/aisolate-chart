@@ -289,6 +289,9 @@ platform:
     retentionMonths: 84
     ## @param platform.audit.existingSecret An existing Secret with the audit ingest key under the key key: no audit-ingest Secret and no checksum then; set it for a render without a cluster (Argo CD, helm template); empty: generated and kept
     existingSecret: ""
+    keys:
+      ## @param platform.audit.keys.existingSecret An existing Secret with the master key the backend wraps every person's keys under (32 random bytes, base64-encoded) under the key key: no audit-key Secret or checksum then; for a render without a cluster; empty: generated
+      existingSecret: ""
   
   llms:
     bedrock:

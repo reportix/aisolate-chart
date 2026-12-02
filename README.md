@@ -64,8 +64,9 @@ through the ingress controller and that its discovery pods, and the Services in 
   from its build (`NEXT_PUBLIC_AISOLATE_URL`, `NEXT_PUBLIC_OIDC_AUTHORITY`), so build it for those hosts.
 - **A node pool**, `platform.scheduling`: node labels and tolerations for every pod of the release, the controller's included.
 - **Keys, where the chart is rendered without cluster access** (Argo CD, `helm template`): set
-  `persistence.postgres.existingSecret`, `platform.audit.existingSecret` and `platform.credentials.existingSecret` (and
-  `platform.keycloak.existingSecret`). The chart cannot keep a generated key there, and every sync would make a new one.
+  `persistence.postgres.existingSecret`, `platform.audit.existingSecret`, `platform.credentials.existingSecret` and
+  `platform.audit.keys.existingSecret` (and `platform.keycloak.existingSecret`). The chart cannot keep a generated key there,
+  and every sync would make a new one.
 
 ## End-to-end test
 
