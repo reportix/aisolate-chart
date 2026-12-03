@@ -29,13 +29,38 @@ With the UI, the backend's PostgreSQL keeps the spaces, the airlocks, the audit 
 PersistentVolumeClaim `db` (the cluster's default StorageClass unless `persistence.postgres.storage` names one). `helm uninstall`
 deletes it: back it up, the audit trail is only as durable as that database.
 
-The chart generates three Secrets on the first install and keeps them on upgrades: `db`, the database's password (the backend
+The chart generates four Secrets on the first install and keeps them on upgrades: `db`, the database's password (the backend
 and the database read it); `audit-ingest`, the ingest key (the controller derives each airlock's tokens from it and the backend
-checks them: only those two read it); and `credentials-key`, the key the backend seals every typed model API key and data source
-login with, AES-256-GCM (only the backend reads it). Losing that key loses every stored credential: back it up with the database.
-The Secrets the pods already hold keep working, and re-entering a credential in the UI makes it revealable again. Where the chart
-is rendered without cluster access (Argo CD, `helm template`) it cannot keep a generated key: set the matching `existingSecret`;
-rolling the pods after a rotation is then yours.
+checks them: only those two read it); `credentials-key`, the key the backend seals every typed model API key and data source
+login with, AES-256-GCM (only the backend reads it); and `audit-key`, the master key the backend wraps every person's keys
+under, 32 random bytes base64-encoded (handed to the backend's pod alone). The controller's Role reads and writes every Secret
+of the namespace, which it needs for the airlocks' own, so a generated key is kept from the controller by what its pod is
+given, not by what it may read. Losing the credentials key loses every stored credential: back it up with the database. The
+Secrets the pods already hold keep working, and re-entering a credential in the UI makes it revealable again. Losing
+`audit-key` loses every person's key: back it up as well. Where the chart is rendered without cluster access (Argo CD,
+`helm template`) it cannot keep a generated key: set the matching `existingSecret`; rolling the pods after a rotation is then
+yours. The master key is not rotated: a new one opens none of the stored keys, and this version cannot wrap them again. So
+such a render must name `platform.audit.keys.existingSecret`, or every render makes a new master key.
+
+Helm keeps the generated `audit-key` on an uninstall, on a rollback, and when `platform.audit.keys.existingSecret` names an
+existing Secret. `--cleanup-on-fail` is not covered. An upgrade that is run with that flag and fails deletes every object
+that upgrade created, and Helm does not read the Secret's policy there: `audit-key` goes when that upgrade is the one that
+created it. A rollback with that flag does the same when it cannot apply its revision. So run an upgrade that creates
+`audit-key`, as a rule the first one that brings this Secret, without `--cleanup-on-fail`; or create the Secret first and
+name it in `platform.audit.keys.existingSecret`.
+
+An uninstall leaves `audit-key` behind. A reinstall in that namespace under the same release name takes it up again with its
+key. Under another release name Helm refuses the install until `audit-key` is deleted or carried over, as the Secret
+`platform.audit.keys.existingSecret` names.
+
+A rollback to a revision that renders `audit-key`, from a revision that does not, fails while the kept Secret exists: Helm
+finds a Secret that its current revision does not hold. This is Helm before 3.22.0 and, in the 4 line, before 4.2.0 (4.0.5
+aside); newer ones go on with the kept Secret. A `helm upgrade --atomic` (`--rollback-on-failure` in Helm 4) that names an
+existing Secret on a running install and fails meets this: its rollback fails too. No key is lost, and a `helm upgrade`
+goes through: an upgrade, unlike a rollback, takes up a kept Secret that it renders.
+
+On a running install, copy the generated key into the existing Secret before `platform.audit.keys.existingSecret` names that
+Secret: the backend then reads the existing Secret alone, and under another master key none of the stored keys opens.
 
 Each airlock pod hands its audit lines to the backend's ingest port 8085 (`POST /v1/audit/events`), and each airlock and tool
 server pod fetches its code from it at start (`GET /v1/code/<space>/<airlock>/<version>/<digest>`), each with a token the
@@ -71,7 +96,10 @@ What the spans and the series hold, and never hold: AIsolate's
 ## Uninstallation
 
 `helm uninstall aisolate --namespace aisolate` keeps the CRDs (`Global`, `Space`, `Airlock`, `AirlockVersion`), and with them
-every `Space`, `Airlock` and `AirlockVersion`; `kubectl delete -f chart/crds` removes those as well.
+every `Space`, `Airlock` and `AirlockVersion`; `kubectl delete -f chart/crds` removes those as well. It also keeps the
+generated Secret `audit-key` ([Keys, backups and the audit trail](#keys-backups-and-the-audit-trail));
+`kubectl delete secret audit-key --namespace aisolate` removes it, and without it or its backup the person keys of a
+database backup do not open.
 
 ## Parameters
 
@@ -171,6 +199,7 @@ every `Space`, `Airlock` and `AirlockVersion`; `kubectl delete -f chart/crds` re
 | `platform.audit.stdout`                         | Each audit line is also printed to the airlock pod's stdout, for a SIEM's log collector; headless keeps it on regardless                                                                                                                                                                                      | `true`                                                                    |
 | `platform.audit.retentionMonths`                | Months of audit lines the backend keeps (84: seven years); its daily job drops each older month whole                                                                                                                                                                                                         | `84`                                                                      |
 | `platform.audit.existingSecret`                 | An existing Secret with the audit ingest key under the key key: no audit-ingest Secret and no checksum then; set it for a render without a cluster (Argo CD, helm template); empty: generated and kept                                                                                                        | `""`                                                                      |
+| `platform.audit.keys.existingSecret`            | An existing Secret with the master key the backend wraps every person's keys under (32 random bytes, base64-encoded) under the key key: no audit-key Secret or checksum then; for a render without a cluster; empty: generated                                                                                | `""`                                                                      |
 | `platform.llms.bedrock.crossRegion`             | Which Bedrock model ids an airlock may name: any (the default), geography (model ids and geography profiles such as eu.) or none (model ids only); an airlock naming another is Invalid                                                                                                                       | `any`                                                                     |
 | `platform.credentials.existingSecret`           | An existing Secret with the key the backend seals credentials with (32+ characters) under the key key: no credentials-key Secret or checksum then; for a render without a cluster; empty: generated                                                                                                           | `""`                                                                      |
 | `platform.frontend.host`                        | AIsolate UI host (headless=false)                                                                                                                                                                                                                                                                             | `ui.aisolate.example.com`                                                 |

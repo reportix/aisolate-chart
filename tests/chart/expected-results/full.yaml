@@ -334,6 +334,17 @@ data:
 apiVersion: v1
 kind: Secret
 metadata:
+  name: audit-key
+  namespace: aisolate
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  key: "generated"
+---
+apiVersion: v1
+kind: Secret
+metadata:
   name: audit-ingest
   namespace: aisolate
 type: Opaque
@@ -667,6 +678,7 @@ spec:
         checksum/db-password: "generated"
         checksum/audit-ingest-key: "generated"
         checksum/credentials-key: "generated"
+        checksum/audit-key: "generated"
     spec:
       nodeSelector:
         pool: robot
@@ -717,6 +729,11 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: credentials-key
+                  key: key
+            - name: AISOLATE_AUDIT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: audit-key
                   key: key
             - name: AISOLATE_AUDIT_INGEST_PORT
               value: "8085"

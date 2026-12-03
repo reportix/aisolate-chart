@@ -44,9 +44,10 @@ request bumps `version` in `chart/Chart.yaml`: CI's `verify-version` job fails a
   and the `egress.hosts` hosts render as `"[key]"`, since the map binding keeps a key's dots only in brackets.
 - The admin keeps egress: `platform.egress.hosts` maps the hosts of every LLM and data source defined for all of AIsolate or by a
   space or an airlock to their NetworkPolicy peers.
-- The chart generates its own secrets (the Secrets `db`, `audit-ingest` and `credentials-key`, kept on upgrades) and holds none
-  of the organisation's: no credentials, no space defaults. The identity provider, the databases and the client applications are
-  the organisation's; the optional Keycloak, its demo users and the sample chat are off by default, for evaluation installs.
+- The chart generates its own secrets (the Secrets `db`, `audit-ingest`, `credentials-key` and `audit-key`, kept on upgrades) and
+  holds none of the organisation's: no credentials, no space defaults. The identity provider, the databases and the client
+  applications are the organisation's; the optional Keycloak, its demo users and the sample chat are off by default, for
+  evaluation installs.
 - Comments say why, not what. Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `ci:`), one concern each.
   A merge request names the guarantee it touches.
 

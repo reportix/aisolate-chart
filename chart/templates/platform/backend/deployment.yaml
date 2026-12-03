@@ -21,6 +21,7 @@ spec:
         {{- include "aisolate.rollOn" (dict "root" $ "name" "db" "existing" .Values.persistence.postgres.existingSecret) | nindent 8 }}
         {{- include "aisolate.rollOn" (dict "root" $ "name" "audit" "existing" .Values.platform.audit.existingSecret) | nindent 8 }}
         {{- include "aisolate.rollOn" (dict "root" $ "name" "credentials" "existing" .Values.platform.credentials.existingSecret) | nindent 8 }}
+        {{- include "aisolate.rollOn" (dict "root" $ "name" "keys" "existing" .Values.platform.audit.keys.existingSecret) | nindent 8 }}
     spec:
       {{- include "aisolate.scheduling" . | nindent 6 }}
       serviceAccountName: backend
@@ -66,6 +67,12 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.platform.credentials.existingSecret | default "credentials-key" }}
+                  key: key
+            # Wraps every person's keys: a key apart from the credentials key, so the two can be held and backed up separately; no other pod is given it.
+            - name: AISOLATE_AUDIT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.platform.audit.keys.existingSecret | default "audit-key" }}
                   key: key
             - name: AISOLATE_AUDIT_INGEST_PORT
               value: "8085"
