@@ -148,6 +148,18 @@ echo "$full" | yq -N 'select(.kind == "Deployment") | .spec.template.spec.contai
 [ "$(echo "$full" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "AISOLATE_CREDENTIALS_KEY") | .valueFrom.secretKeyRef | .name + "/" + .key')" = "credentials-key/key" ] || fail "the backend does not read the credentials key from the Secret"
 echo "$full" | yq -N 'select(.kind == "Deployment" and .metadata.name == "aisolate-controller") | .spec.template.spec.containers[].env[]? | select(.name == "AISOLATE_CREDENTIALS_KEY") | .name' | grep . >/dev/null && fail "the controller reads the credentials key it must not hold"
 [ "$(echo "$full" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "AISOLATE_AUDIT_KEY") | .valueFrom.secretKeyRef | .name + "/" + .key')" = "audit-key/key" ] || fail "the backend does not read the master key from the audit-key Secret"
+newkeys() { echo "$1" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "AISOLATE_AUDIT_KEYS_NEW_PER_MINUTE") | .value'; }
+[ "$(newkeys "$full")" = 60 ] || fail "the backend does not carry the default rate of new person keys, 60 a minute"
+nk=platform.audit.keys.newPerMinute
+for ok in "--set $nk=5:5" "--set $nk=1:1" "--set $nk=2147483647:2147483647" "--set-json $nk=1000000:1000000"; do
+  [ "$(newkeys "$(render_with --values "$values/full.yaml" ${ok%:*})")" = "${ok#*:}" ] || fail "platform.audit.keys.newPerMinute (${ok%:*}) does not reach the backend as ${ok#*:}: the backend binds an int and cannot read 1e+06"
+done
+# --set-json keeps a number a number, as a values file does (--set 1.5 is a string, which the schema refuses before the template runs).
+for bad in "--set $nk=0" "--set $nk=-1" "--set-json $nk=1.5" "--set-json $nk=2147483648" "--set-json $nk=null"; do
+  err=$(render_with --values "$values/full.yaml" $bad 2>&1 >/dev/null) && fail "the chart rendered $bad, which is not a whole number from 1 to 2147483647"
+  case "$err" in *"$nk must be a whole number from 1 to 2147483647"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
+done
+render_with --values "$values/full.yaml" --set "$nk=many" >/dev/null 2>&1 && fail "the chart rendered $nk=many"
 # The whole render, the controller's settings included: the backend's variable is the one place the name may stand.
 master_named=$(echo "$full" | grep -o -w AISOLATE_AUDIT_KEY | grep -c . || true)
 [ "$master_named" = 1 ] || fail "the render names AISOLATE_AUDIT_KEY $master_named times, expected once: on the backend, and on no other pod"
