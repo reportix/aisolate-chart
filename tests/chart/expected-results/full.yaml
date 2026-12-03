@@ -735,6 +735,8 @@ spec:
                 secretKeyRef:
                   name: audit-key
                   key: key
+            - name: AISOLATE_AUDIT_KEYS_NEW_PER_MINUTE
+              value: "60"
             - name: AISOLATE_AUDIT_INGEST_PORT
               value: "8085"
             - name: AISOLATE_AUDIT_RETENTION_MONTHS

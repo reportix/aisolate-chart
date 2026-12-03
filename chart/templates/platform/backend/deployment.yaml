@@ -74,6 +74,13 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.platform.audit.keys.existingSecret | default "audit-key" }}
                   key: key
+            {{- /* The backend binds this into an int and does not start below 1 or above 2147483647: a render should say so first. A values file gives a float64, so check it whole before printing it as an integer. */}}
+            {{- $newKeys := .Values.platform.audit.keys.newPerMinute }}
+            {{- $isNumber := has (kindOf $newKeys) (list "int64" "float64") }}
+            {{- $inRange := and $isNumber (ge (float64 $newKeys) 1.0) (le (float64 $newKeys) 2147483647.0) }}
+            {{- if not (and $inRange (eq (floor (float64 $newKeys)) (float64 $newKeys))) }}{{ fail "platform.audit.keys.newPerMinute must be a whole number from 1 to 2147483647" }}{{ end }}
+            - name: AISOLATE_AUDIT_KEYS_NEW_PER_MINUTE
+              value: {{ $newKeys | int64 | quote }}
             - name: AISOLATE_AUDIT_INGEST_PORT
               value: "8085"
             - name: AISOLATE_AUDIT_RETENTION_MONTHS
