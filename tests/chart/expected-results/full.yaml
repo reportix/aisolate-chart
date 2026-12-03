@@ -336,6 +336,8 @@ kind: Secret
 metadata:
   name: audit-key
   namespace: aisolate
+  annotations:
+    helm.sh/resource-policy: keep
 type: Opaque
 data:
   key: "generated"
