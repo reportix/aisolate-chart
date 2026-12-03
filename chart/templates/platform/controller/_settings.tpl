@@ -6,6 +6,7 @@
 {{- with .Values.platform.identity.egress }}{{ $_ := required "platform.identity.egress.port is required" .port }}{{ end -}}
 {{- with .Values.platform.egress.dns }}{{ $_ := required "platform.egress.dns.port is required" .port }}{{ end -}}
 {{- range $host, $peer := .Values.platform.egress.hosts }}{{ $_ := required (printf "platform.egress.hosts.%s.port is required" $host) $peer.port }}{{ end -}}
+{{- if not (has .Values.platform.llms.bedrock.crossRegion (list "any" "geography" "none")) }}{{ fail "platform.llms.bedrock.crossRegion must be any, geography or none" }}{{ end -}}
 aisolate:
   controller:
     namespace: {{ .Release.Namespace }}
@@ -59,6 +60,9 @@ aisolate:
       url: {{ ternary "" (printf "http://backend.%s.svc:8085/v1/audit/events" .Release.Namespace) .Values.headless | quote }}
       failClosed: {{ .Values.platform.audit.failClosed }}
       stdout: {{ .Values.platform.audit.stdout }}
+    llms:
+      bedrock:
+        crossRegion: {{ .Values.platform.llms.bedrock.crossRegion }}
     resources:
       airlock: {{ toJson .Values.platform.airlock.resources }}
       toolServer: {{ toJson .Values.platform.toolServer.resources }}

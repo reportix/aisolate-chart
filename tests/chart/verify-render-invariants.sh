@@ -239,4 +239,11 @@ registry=$(render_with --values "$values/full.yaml" --set global.imageRegistry=r
 echo "$registry" | yq -N 'select(.kind == "Deployment" or .kind == "Pod") | (.spec.template.spec // .spec) | (.containers[], .initContainers[]?) | .image' | grep -v '^registry.example.com/' && fail "the images above ignore global.imageRegistry"
 echo "$registry" | settings | yq -N '.aisolate.controller.images | (.airlock, .toolServer, .airlockPython, .toolServerPython)' | grep -v '^registry.example.com/' && fail "the pod images the controller renders ignore global.imageRegistry"
 
+echo "platform.llms.bedrock.crossRegion reaches the controller's settings (any by default) and anything but any, geography or none is refused"
+[ "$(echo "$prod" | settings | yq -N '.aisolate.controller.llms.bedrock.crossRegion')" = any ] || fail "the settings do not default the Bedrock cross-region setting to any"
+geo=$(render_with --values "$values/headless.yaml" --set platform.llms.bedrock.crossRegion=geography)
+[ "$(echo "$geo" | settings | yq -N '.aisolate.controller.llms.bedrock.crossRegion')" = geography ] || fail "platform.llms.bedrock.crossRegion=geography does not reach the settings"
+err=$(render_with --values "$values/headless.yaml" --set platform.llms.bedrock.crossRegion=eu 2>&1 >/dev/null) && fail "the chart rendered platform.llms.bedrock.crossRegion=eu"
+echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography or none" || fail "the render failed, but not on the Bedrock cross-region setting: $err"
+
 echo "render checks passed"
