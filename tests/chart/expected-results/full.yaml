@@ -741,6 +741,14 @@ spec:
               value: "8085"
             - name: AISOLATE_AUDIT_RETENTION_MONTHS
               value: "84"
+            - name: AISOLATE_BUILDER_MAX_DRAFTS
+              value: "3"
+            - name: AISOLATE_BUILDER_MAX_PUBLISHED
+              value: "20"
+            - name: AISOLATE_BUILDER_IDLE_DAYS
+              value: "7"
+            - name: AISOLATE_BUILDER_MAX_PROMPT_CHARS
+              value: "8000"
             - name: AISOLATE_MAX_ARTIFACT_SIZE
               value: "500MB"
             - name: AISOLATE_TRACING_QUERY_URL

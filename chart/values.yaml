@@ -298,6 +298,16 @@ platform:
       ## @param platform.audit.keys.newPerMinute Attempts to make a new person key one airlock may cause per minute, over all its versions; beyond them its new askers are refused with 503 "audit unavailable" until the minute passed, or, with platform.audit.failClosed false, answered with their lines dropped
       newPerMinute: 60
   
+  builder:
+    ## @param platform.builder.maxDrafts The running drafts one builder may have in one space, those awaiting approval included; a whole number from 1 to 2147483647, or the chart refuses it
+    maxDrafts: 3
+    ## @param platform.builder.maxPublished The published built versions one airlock may have; a whole number from 1 to 2147483647, or the chart refuses it
+    maxPublished: 20
+    ## @param platform.builder.idleDays The days without an exchange after which a running draft is stopped; one awaiting approval waits for its reviewer; a whole number from 1 to 2147483647, or the chart refuses it
+    idleDays: 7
+    ## @param platform.builder.maxPromptChars The longest prompt a builder may write, in characters; a whole number from 1 to 2147483647, or the chart refuses it
+    maxPromptChars: 8000
+  
   llms:
     bedrock:
       ## @param platform.llms.bedrock.crossRegion Which Bedrock model ids an airlock may name: any (the default), geography (model ids and geography profiles such as eu.) or none (model ids only); an airlock naming another is Invalid

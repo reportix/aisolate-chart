@@ -5,6 +5,8 @@
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 values=$TEST_DIR/values
+TMPDIR_INV=$(mktemp -d)
+trap 'rm -rf "$TMPDIR_INV"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 count() { yq -N "select(.kind == \"$1\") | .metadata.name" | grep -c . || true; }
 render_with() { helm template t chart --namespace aisolate --values "$TEST_DIR/digests.yaml" "$@"; }
@@ -280,5 +282,26 @@ err=$(render_with --values "$values/headless.yaml" --set-string platform.llms.be
 echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography or none" || fail "the render failed, but not on the Bedrock cross-region setting: $err"
 err=$(render_with --values "$values/headless.yaml" --set-string platform.llms.bedrock.crossRegion=Any 2>&1 >/dev/null) && fail "the chart rendered platform.llms.bedrock.crossRegion=Any"
 echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography or none" || fail "the render failed, but not on the Bedrock cross-region setting: $err"
+
+echo "builders: the backend carries the four builder limits, at the values' defaults; a limit that is not a whole number from 1 to 2147483647 is refused; a large one renders whole"
+limits=$(echo "$ui" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name | test("^AISOLATE_BUILDER_")) | .name + "=" + .value' | sort | tr '\n' ' ')
+[ "$limits" = "AISOLATE_BUILDER_IDLE_DAYS=7 AISOLATE_BUILDER_MAX_DRAFTS=3 AISOLATE_BUILDER_MAX_PROMPT_CHARS=8000 AISOLATE_BUILDER_MAX_PUBLISHED=20 " ] || fail "the backend does not carry the four builder limits at their defaults: $limits"
+
+for key in maxDrafts maxPublished idleDays maxPromptChars; do
+  for bad in 0 -1 2.5 2147483648 1e20; do
+    printf 'platform:\n  builder:\n    %s: %s\n' "$key" "$bad" > "$TMPDIR_INV/builder.yaml"
+    err=$(render_with "${ui_args[@]}" --values "$TMPDIR_INV/builder.yaml" 2>&1 >/dev/null) && fail "the chart rendered platform.builder.$key=$bad"
+    echo "$err" | grep -q "platform.builder.$key must be a whole number from 1 to 2147483647" || fail "the render failed, but not on the builder limit: $err"
+  done
+done
+builder_env() { yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name == "'"$1"'") | .value'; }
+for key in maxDrafts maxPublished idleDays maxPromptChars; do
+  var=AISOLATE_BUILDER_$(echo "$key" | sed 's/[A-Z]/_&/g' | tr a-z A-Z)
+  printf 'platform:\n  builder:\n    %s: 2147483647\n' "$key" > "$TMPDIR_INV/builder.yaml"
+  [ "$(render_with "${ui_args[@]}" --values "$TMPDIR_INV/builder.yaml" | builder_env "$var")" = 2147483647 ] || fail "$key of 2147483647 from a values file does not render as $var=2147483647"
+  err=$(render_with "${ui_args[@]}" --set platform.builder.$key=0 2>&1 >/dev/null) && fail "the chart rendered platform.builder.$key=0 given by --set"
+  echo "$err" | grep -q "platform.builder.$key must be a whole number from 1 to 2147483647" || fail "the render failed, but not on the builder limit: $err"
+  [ "$(render_with "${ui_args[@]}" --set platform.builder.$key=5 | builder_env "$var")" = 5 ] || fail "platform.builder.$key=5 given by --set does not render as $var=5"
+done
 
 echo "render checks passed"
