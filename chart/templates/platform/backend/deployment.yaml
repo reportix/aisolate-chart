@@ -1,4 +1,9 @@
 {{- if not .Values.headless }}
+{{- /* The backend refuses a limit below 1, above 2147483647 (a Java int) or not a whole number, and Recreate stops the running one first: refuse it here. */ -}}
+{{- range $k, $v := dict "maxDrafts" .Values.platform.builder.maxDrafts "maxPublished" .Values.platform.builder.maxPublished "idleDays" .Values.platform.builder.idleDays "maxPromptChars" .Values.platform.builder.maxPromptChars }}
+{{- $v := float64 $v }}
+{{- if or (lt $v 1.0) (gt $v 2147483647.0) (ne $v (floor $v)) }}{{ fail (printf "platform.builder.%s must be a whole number from 1 to 2147483647" $k) }}{{ end }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -85,6 +90,14 @@ spec:
               value: "8085"
             - name: AISOLATE_AUDIT_RETENTION_MONTHS
               value: {{ .Values.platform.audit.retentionMonths | quote }}
+            - name: AISOLATE_BUILDER_MAX_DRAFTS
+              value: {{ .Values.platform.builder.maxDrafts | int64 | quote }}
+            - name: AISOLATE_BUILDER_MAX_PUBLISHED
+              value: {{ .Values.platform.builder.maxPublished | int64 | quote }}
+            - name: AISOLATE_BUILDER_IDLE_DAYS
+              value: {{ .Values.platform.builder.idleDays | int64 | quote }}
+            - name: AISOLATE_BUILDER_MAX_PROMPT_CHARS
+              value: {{ .Values.platform.builder.maxPromptChars | int64 | quote }}
             {{- with .Values.platform.backend.maxArtifactSize }}
             - name: AISOLATE_MAX_ARTIFACT_SIZE
               value: {{ . | quote }}

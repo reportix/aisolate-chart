@@ -575,6 +575,32 @@
                         }
                     }
                 },
+                "builder": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "maxDrafts": {
+                            "type": "number",
+                            "description": "The running drafts one builder may have in one space, those awaiting approval included; a whole number from 1 to 2147483647, or the chart refuses it",
+                            "default": 3
+                        },
+                        "maxPublished": {
+                            "type": "number",
+                            "description": "The published built versions one airlock may have; a whole number from 1 to 2147483647, or the chart refuses it",
+                            "default": 20
+                        },
+                        "idleDays": {
+                            "type": "number",
+                            "description": "The days without an exchange after which a running draft is stopped; one awaiting approval waits for its reviewer; a whole number from 1 to 2147483647, or the chart refuses it",
+                            "default": 7
+                        },
+                        "maxPromptChars": {
+                            "type": "number",
+                            "description": "The longest prompt a builder may write, in characters; a whole number from 1 to 2147483647, or the chart refuses it",
+                            "default": 8000
+                        }
+                    }
+                },
                 "llms": {
                     "type": "object",
                     "additionalProperties": false,
