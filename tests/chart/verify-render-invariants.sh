@@ -245,5 +245,9 @@ geo=$(render_with --values "$values/headless.yaml" --set platform.llms.bedrock.c
 [ "$(echo "$geo" | settings | yq -N '.aisolate.controller.llms.bedrock.crossRegion')" = geography ] || fail "platform.llms.bedrock.crossRegion=geography does not reach the settings"
 err=$(render_with --values "$values/headless.yaml" --set platform.llms.bedrock.crossRegion=eu 2>&1 >/dev/null) && fail "the chart rendered platform.llms.bedrock.crossRegion=eu"
 echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography or none" || fail "the render failed, but not on the Bedrock cross-region setting: $err"
+err=$(render_with --values "$values/headless.yaml" --set-string platform.llms.bedrock.crossRegion= 2>&1 >/dev/null) && fail "the chart rendered platform.llms.bedrock.crossRegion=(blank)"
+echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography or none" || fail "the render failed, but not on the Bedrock cross-region setting: $err"
+err=$(render_with --values "$values/headless.yaml" --set-string platform.llms.bedrock.crossRegion=Any 2>&1 >/dev/null) && fail "the chart rendered platform.llms.bedrock.crossRegion=Any"
+echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography or none" || fail "the render failed, but not on the Bedrock cross-region setting: $err"
 
 echo "render checks passed"
