@@ -559,6 +559,23 @@
                         }
                     }
                 },
+                "llms": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "bedrock": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "crossRegion": {
+                                    "type": "string",
+                                    "description": "Which Bedrock model ids an airlock may name: any (the default), geography (model ids and geography profiles such as eu.) or none (model ids only); an airlock naming another is Invalid",
+                                    "default": "any"
+                                }
+                            }
+                        }
+                    }
+                },
                 "credentials": {
                     "type": "object",
                     "additionalProperties": false,
