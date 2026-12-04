@@ -4,6 +4,17 @@
 {{- $v := float64 $v }}
 {{- if or (lt $v 1.0) (gt $v 2147483647.0) (ne $v (floor $v)) }}{{ fail (printf "platform.%s must be a whole number from 1 to 2147483647" $k) }}{{ end }}
 {{- end }}
+{{- /* The backend stops at start on another provider, on aws-kms without its key, and on a key named another way than by its key
+     ARN (an alias can be moved to another key, under which no stored key opens), and Recreate stops the running one first:
+     refuse them here, with the backend's pattern. Without the value, as the backend: a mistaken setting may hold anything. */ -}}
+{{- $provider := .Values.platform.audit.keys.provider }}
+{{- if not (has $provider (list "secret" "aws-kms")) }}{{ fail "platform.audit.keys.provider must be secret or aws-kms" }}{{ end }}
+{{- if eq $provider "aws-kms" }}
+{{- if not .Values.platform.audit.keys.awsKms.keyId }}{{ fail "platform.audit.keys.awsKms.keyId is required with platform.audit.keys.provider aws-kms: the ARN of the KMS key that wraps every person's keys" }}{{ end }}
+{{- if not (regexMatch "^arn:aws[a-z-]*:kms:([a-z0-9-]+):[0-9]{12}:key/[A-Za-z0-9-]+$" (toString .Values.platform.audit.keys.awsKms.keyId)) }}
+{{- fail "platform.audit.keys.awsKms.keyId must be a key ARN, arn:<partition>:kms:<region>:<account>:key/<key id>, and not an alias, an alias ARN or a bare key id (the value it holds is not shown)" }}
+{{- end }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -26,7 +37,9 @@ spec:
         {{- include "aisolate.rollOn" (dict "root" $ "name" "db" "existing" .Values.persistence.postgres.existingSecret) | nindent 8 }}
         {{- include "aisolate.rollOn" (dict "root" $ "name" "audit" "existing" .Values.platform.audit.existingSecret) | nindent 8 }}
         {{- include "aisolate.rollOn" (dict "root" $ "name" "credentials" "existing" .Values.platform.credentials.existingSecret) | nindent 8 }}
+        {{- if eq $provider "secret" }}
         {{- include "aisolate.rollOn" (dict "root" $ "name" "keys" "existing" .Values.platform.audit.keys.existingSecret) | nindent 8 }}
+        {{- end }}
     spec:
       {{- include "aisolate.scheduling" . | nindent 6 }}
       serviceAccountName: backend
@@ -79,12 +92,41 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.platform.credentials.existingSecret | default "credentials-key" }}
                   key: key
+            - name: AISOLATE_AUDIT_KEYS_PROVIDER
+              value: {{ $provider | quote }}
+            {{- if eq $provider "secret" }}
             # Wraps every person's keys: a key apart from the credentials key, so the two can be held and backed up separately; no other pod is given it.
             - name: AISOLATE_AUDIT_KEY
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.platform.audit.keys.existingSecret | default "audit-key" }}
                   key: key
+            {{- else }}
+            # KMS wraps and opens every person's keys under this key, so the backend holds no master key; every stored key names this ARN.
+            - name: AISOLATE_AUDIT_KEYS_AWS_KMS_KEY_ID
+              value: {{ .Values.platform.audit.keys.awsKms.keyId | quote }}
+            {{- with .Values.platform.audit.keys.awsKms.region }}
+            - name: AISOLATE_AUDIT_KEYS_AWS_KMS_REGION
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.platform.audit.keys.awsKms.endpoint }}
+            - name: AISOLATE_AUDIT_KEYS_AWS_KMS_ENDPOINT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.platform.audit.keys.awsKms.credentialsSecret }}
+            # Long-lived keys, for a cluster where no role reaches the pod: the AWS SDK's default chain reads these two variables first.
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: AWS_SECRET_ACCESS_KEY
+            {{- end }}
+            {{- end }}
             {{- /* The backend binds this into an int and does not start below 1 or above 2147483647: a render should say so first. A values file gives a float64, so check it whole before printing it as an integer. */}}
             {{- $newKeys := .Values.platform.audit.keys.newPerMinute }}
             {{- $isNumber := has (kindOf $newKeys) (list "int64" "float64") }}
