@@ -75,6 +75,10 @@ aisolate:
     llms:
       bedrock:
         crossRegion: {{ .Values.platform.llms.bedrock.crossRegion }}
+    gateway:
+      maxRequestBytes: {{ include "aisolate.gatewayLimit" (dict "name" "platform.gateway.maxRequestBytes" "value" .Values.platform.gateway.maxRequestBytes "min" 1) }}
+      maxAnswerBytes: {{ include "aisolate.gatewayLimit" (dict "name" "platform.gateway.maxAnswerBytes" "value" .Values.platform.gateway.maxAnswerBytes "min" 1) }}
+      auditBufferBytes: {{ include "aisolate.gatewayLimit" (dict "name" "platform.gateway.auditBufferBytes" "value" .Values.platform.gateway.auditBufferBytes "min" 1048576) }}
     resources:
       airlock: {{ toJson .Values.platform.airlock.resources }}
       toolServer: {{ toJson .Values.platform.toolServer.resources }}

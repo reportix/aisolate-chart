@@ -109,7 +109,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Controller image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.42-e125b4c33c"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -157,7 +157,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Airlock image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.42-e125b4c33c"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -215,7 +215,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Tool server image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.42-e125b4c33c"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -264,7 +264,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Python airlock image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.42-e125b4c33c"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -296,7 +296,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Python tool server image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.42-e125b4c33c"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -740,6 +740,27 @@
                         }
                     }
                 },
+                "gateway": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "maxRequestBytes": {
+                            "type": "number",
+                            "description": "The largest request body a model gateway takes, in bytes; larger ones are refused. A whole number from 1 to 2147483647, or the chart refuses it; the ingress admits twice as much, and the backend's largest audit line follows it",
+                            "default": 1048576
+                        },
+                        "maxAnswerBytes": {
+                            "type": "number",
+                            "description": "The largest answer a model gateway relays, in bytes; a whole number from 1 to 2147483647, or the chart refuses it; the backend's largest audit line follows it",
+                            "default": 1048576
+                        },
+                        "auditBufferBytes": {
+                            "type": "number",
+                            "description": "The bound of a gateway pod's buffer of audit lines the backend has not taken, in bytes; its emptyDir holds the buffer and, beyond it, half as much again or eight of the backend's largest audit lines, whichever is more, which counts toward the pod's ephemeral-storage limit. A whole number from 1048576 to 2147483647, or the chart refuses it",
+                            "default": 268435456
+                        }
+                    }
+                },
                 "credentials": {
                     "type": "object",
                     "additionalProperties": false,
@@ -893,7 +914,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Keycloak image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.42-e125b4c33c"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -947,12 +968,12 @@
                         },
                         "demoUsers": {
                             "type": "boolean",
-                            "description": "Create the demo cast at the first start (operators realm: admin, developer, auditor, approver; users realm: jane the CEO, john the employee, auditor, with those realm roles), each with their password from the Secret",
+                            "description": "Create the demo cast at the first start (operators realm: admin, developer, auditor, approver; users realm: jane the CEO, john the employee, auditor, with those realm roles), each with their password from the Secret; and in the users realm the machine client reporting (client credentials, a service account with no e-mail, the aisolate scope), its secret the Secret's reporting-secret, for a gateway's on-behalf-of opt-in: no gateway lists it until its onBehalfOf names it",
                             "default": false
                         },
                         "existingSecret": {
                             "type": "string",
-                            "description": "A Secret with the admin password under admin-password (the demo admin's too) and, with demoUsers, developer-, auditor-, approver-, jane- and john-password; empty: generated as the Secret keycloak and kept (set one for a render without a cluster)",
+                            "description": "A Secret with the admin password under admin-password (the demo admin's too) and, with demoUsers, developer-, auditor-, approver-, jane- and john-password and reporting-secret, the demo machine client's; empty: generated as the Secret keycloak and kept (set one for a render without a cluster)",
                             "default": ""
                         },
                         "resources": {
@@ -1005,7 +1026,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Backend image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.42-e125b4c33c"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",

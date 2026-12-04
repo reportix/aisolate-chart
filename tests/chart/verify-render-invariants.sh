@@ -162,6 +162,21 @@ for bad in "--set $nk=0" "--set $nk=-1" "--set-json $nk=1.5" "--set-json $nk=214
   case "$err" in *"$nk must be a whole number from 1 to 2147483647"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
 done
 render_with --values "$values/full.yaml" --set "$nk=many" >/dev/null 2>&1 && fail "the chart rendered $nk=many"
+# The gateway's three limits reach the controller's settings and, the two of them, the backend, as whole numbers; each bound is refused by the template.
+gw() { echo "$1" | settings | yq '.aisolate.controller.gateway.'"$2"; }
+genv() { echo "$1" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "AISOLATE_GATEWAY_'"$2"'") | .value'; }
+[ "$(gw "$full" maxRequestBytes)" = 1048576 ] && [ "$(gw "$full" maxAnswerBytes)" = 1048576 ] && [ "$(gw "$full" auditBufferBytes)" = 268435456 ] || fail "the controller's settings do not carry the gateway's default limits"
+[ "$(genv "$full" MAX_REQUEST_BYTES)" = 1048576 ] && [ "$(genv "$full" MAX_ANSWER_BYTES)" = 1048576 ] || fail "the backend does not carry the gateway's default limits"
+gwv=$(render_with --values "$values/full.yaml" --set-json platform.gateway.maxRequestBytes=5000000 --set-json platform.gateway.maxAnswerBytes=2147483647 --set-json platform.gateway.auditBufferBytes=1048576)
+[ "$(gw "$gwv" maxRequestBytes)" = 5000000 ] && [ "$(genv "$gwv" MAX_REQUEST_BYTES)" = 5000000 ] || fail "platform.gateway.maxRequestBytes does not reach the controller and the backend as 5000000: an integer binds, 5e+06 does not"
+[ "$(gw "$gwv" maxAnswerBytes)" = 2147483647 ] && [ "$(genv "$gwv" MAX_ANSWER_BYTES)" = 2147483647 ] && [ "$(gw "$gwv" auditBufferBytes)" = 1048576 ] || fail "the gateway's limits at their bounds do not reach the controller and the backend"
+for g in maxRequestBytes:1 maxAnswerBytes:1 auditBufferBytes:1048576; do
+  gk=platform.gateway.${g%:*}; gmin=${g#*:}
+  for bad in "$gk=$((gmin - 1))" "$gk=2147483648" "$gk=1.5" "$gk=null"; do
+    err=$(render_with --values "$values/full.yaml" --set-json "$bad" 2>&1 >/dev/null) && fail "the chart rendered $bad, which is not a whole number from $gmin to 2147483647"
+    case "$err" in *"$gk must be a whole number from $gmin to 2147483647"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
+  done
+done
 # The audit openings' four settings reach the backend quoted, and each bound is refused by the template.
 opening() { echo "$1" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "AISOLATE_AUDIT_OPENINGS_'"$2"'") | .value'; }
 for pair in APPROVALS:2 MAX_DAYS:31 HOURS:8 LAPSE_DAYS:7; do
@@ -298,7 +313,7 @@ named=$(render_with --values "$values/full.yaml" --set platform.identity.issuerU
 err=$(render_with --values "$values/headless.yaml" --set platform.identity.issuerUri= 2>&1 >/dev/null) && fail "the chart rendered without any identity provider"
 echo "$err" | grep -q "platform.identity.issuerUri is required" || fail "the render failed, but not on the missing identity provider: $err"
 
-echo "Keycloak: reached by the ingress controller, the backend and the pods alone, reaches the DNS alone; a realm names no password, its redirects and its registration are the UI's and the chat's hosts; demoUsers=false imports none"
+echo "Keycloak: reached by the ingress controller, the backend and the pods alone, reaches the DNS alone; a realm names no password, its redirects and its registration are the UI's and the chat's hosts; demoUsers=false imports none, nor the demo machine client"
 [ "$(echo "$full" | ingress_ports keycloak)" = "8080 8080 " ] || fail "Keycloak admits more than the ingress controller and the pods on 8080: $(echo "$full" | ingress_ports keycloak)"
 [ "$(echo "$full" | egress_ports keycloak)" = "53 " ] || fail "Keycloak reaches more than the DNS: $(echo "$full" | egress_ports keycloak)"
 kc_from=$(echo "$full" | yq -N -o json -I0 'select(.kind == "NetworkPolicy" and .metadata.name == "keycloak") | .spec.ingress[1].from')
@@ -307,13 +322,27 @@ kc_from=$(echo "$full" | yq -N -o json -I0 'select(.kind == "NetworkPolicy" and 
 realm() { yq -N "select(.kind == \"ConfigMap\" and .metadata.name == \"keycloak-realms\") | .data[\"realm-$1.json\"]"; }
 for r in operators users; do
   echo "$full" | realm $r | jq -e . >/dev/null || fail "the $r realm is not valid JSON after tpl"
-  [ "$(echo "$full" | realm $r | jq -r '[.users[].credentials[].value | select(test("^\\$\\{[A-Z]+_PASSWORD\\}$") | not)] | length')" = 0 ] || fail "a user of the $r realm has a password that is not a placeholder"
+  [ "$(echo "$full" | realm $r | jq -r '[.users[] | (.credentials // [])[] | .value | select(test("^\\$\\{[A-Z]+_PASSWORD\\}$") | not)] | length')" = 0 ] || fail "a user of the $r realm has a password that is not a placeholder"
 done
 [ "$(echo "$full" | realm users | jq -r '.clients[0].redirectUris[0] + " " + (.components["org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy"][] | select(.providerId == "trusted-hosts") | .config["trusted-hosts"][0])')" = "https://chat.example.com/* chat.example.com" ] || fail "the users realm does not redirect to the chat's host or trust it for registration"
 [ "$(echo "$full" | realm operators | jq -r '.clients[] | select(.clientId == "aisolate-ui") | .redirectUris[0]')" = "https://ui.example.com/*" ] || fail "aisolate-ui does not redirect to the UI's host"
 quiet=$(render_with --values "$values/full.yaml" --set platform.keycloak.demoUsers=false)
 [ "$(echo "$quiet" | realm operators | jq '.users | length') $(echo "$quiet" | realm users | jq '.users | length')" = "0 0" ] || fail "demoUsers=false still imports users"
-echo "$quiet" | yq -N 'select(.kind == "Deployment" and .metadata.name == "keycloak") | .spec.template.spec.containers[0].env[].name' | grep -x -E 'JANE_PASSWORD|DEVELOPER_PASSWORD' && fail "demoUsers=false still hands the demo passwords to the pod"
+echo "$quiet" | yq -N 'select(.kind == "Deployment" and .metadata.name == "keycloak") | .spec.template.spec.containers[0].env[].name' | grep -x -E 'JANE_PASSWORD|DEVELOPER_PASSWORD|REPORTING_SECRET' && fail "demoUsers=false still hands the demo passwords or the demo client's secret to the pod"
+# The demo machine client, for a gateway's on-behalf-of opt-in: with the demo cast alone, confidential, a service account
+# with no e-mail, the aisolate scope, its secret the Secret's (generated and kept, or the install's own), and in no
+# gateway's onBehalfOf
+reporting() { realm users | jq -r '.clients[] | select(.clientId == "reporting") | [.secret, .publicClient, .serviceAccountsEnabled, .standardFlowEnabled, .directAccessGrantsEnabled, (.defaultClientScopes | index("aisolate") != null)] | map(tostring) | join(" ")'; }
+[ "$(echo "$full" | reporting)" = '${REPORTING_SECRET} false true false false true' ] || fail "with demoUsers the users realm lacks the demo client reporting as a confidential service account of the aisolate scope, its secret a placeholder: $(echo "$full" | reporting)"
+[ "$(echo "$full" | realm users | jq -r '[.users[] | select(.serviceAccountClientId == "reporting") | .email // "none"] | join(" ")')" = none ] || fail "the demo client's service account is not imported once, with no e-mail"
+kc_secret_ref() { yq -N 'select(.kind == "Deployment" and .metadata.name == "keycloak") | .spec.template.spec.containers[0].env[] | select(.name == "REPORTING_SECRET") | .valueFrom.secretKeyRef.name + "/" + .valueFrom.secretKeyRef.key'; }
+[ "$(echo "$full" | kc_secret_ref)" = keycloak/reporting-secret ] || fail "the demo client's secret is not the Secret keycloak's reporting-secret: $(echo "$full" | kc_secret_ref)"
+[ "$(echo "$full" | yq -N 'select(.kind == "Secret" and .metadata.name == "keycloak") | .data["reporting-secret"] != null')" = true ] || fail "the Secret keycloak does not carry reporting-secret"
+[ "$(render_with --values "$values/full.yaml" --set platform.keycloak.existingSecret=keycloak-own | kc_secret_ref)" = keycloak-own/reporting-secret ] || fail "with an existing Secret the demo client's secret is not that Secret's reporting-secret"
+[ "$(echo "$quiet" | realm users | jq '[.clients[] | select(.clientId == "reporting")] | length')" = 0 ] || fail "demoUsers=false still imports the demo client reporting"
+# A key named onBehalfOf anywhere, YAML or JSON (escaped inside a string too); the demo client's name may say the word. Read
+# from a here-string: grep -q closing a pipe early would fail echo with SIGPIPE, which pipefail reads as no match
+grep -qE 'onBehalfOf\\?"?[[:space:]]*:' <<<"$full" && fail "the chart names a client in a gateway's onBehalfOf"
 
 echo "Monitoring: the backend reads the trace store and Prometheus only when they are named, each through its peer on its port alone; the sample chat renders without the UI and reaches the DNS and the ingress controller alone"
 for store in "tracing jaeger 16686" "metrics prometheus 9090"; do

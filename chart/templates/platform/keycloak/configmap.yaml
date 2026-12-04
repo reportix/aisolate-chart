@@ -1,7 +1,8 @@
 {{- if .Values.platform.keycloak.enabled }}
 # The two realms Keycloak imports at its first start, from files/keycloak with the hosts from the values: the operators'
 # (the AIsolate UI, the CLI) and the application users' (the chat). The demo cast's passwords are the Secret's, by the
-# ${<USER>_PASSWORD} Keycloak fills at import: no password is in here.
+# ${<USER>_PASSWORD} Keycloak fills at import, and so is the demo machine client's secret, by ${REPORTING_SECRET}: no
+# password or secret is in here.
 apiVersion: v1
 kind: ConfigMap
 metadata:
