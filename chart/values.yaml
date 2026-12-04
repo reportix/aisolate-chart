@@ -112,6 +112,11 @@ platform:
         ephemeral-storage: 4Gi
       }
   
+  ## The door to an airlock's tools: an airlock pod relays an outside agent's tool calls to its version's tools
+  tools:
+    ## @param platform.tools.callsPerMinute The tool calls one person may make in a minute through one version's door, shared between that version's airlock pods; a whole number from 1 to 2147483647 and at least platform.airlock.replicas, or the chart refuses it
+    callsPerMinute: 30
+
   ## The Python runtimes: the airlock and tool server pods of an airlock whose code is Python
   ## (spec.jar.language: python), with the Java pods' pull policy, replicas and resources.
   airlockPython:
@@ -352,7 +357,7 @@ platform:
     maxDrafts: 3
     ## @param platform.builder.maxPublished The published built versions one airlock may have; a whole number from 1 to 2147483647, or the chart refuses it
     maxPublished: 20
-    ## @param platform.builder.idleDays The days without an exchange after which a running draft is stopped; one awaiting approval waits for its reviewer; a whole number from 1 to 2147483647, or the chart refuses it
+    ## @param platform.builder.idleDays The days without an exchange or a tool_call line after which a running draft is stopped; one awaiting approval waits for its reviewer; a whole number from 1 to 2147483647, or the chart refuses it
     idleDays: 7
     ## @param platform.builder.maxPromptChars The longest prompt a builder may write, in characters; a whole number from 1 to 2147483647, or the chart refuses it
     maxPromptChars: 8000

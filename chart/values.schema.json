@@ -99,7 +99,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Controller image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-public.sonatype.reportix.com"
+                                    "default": "docker-internal.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
@@ -108,8 +108,8 @@
                                 },
                                 "tag": {
                                     "type": "string",
-                                    "description": "Controller image tag, used only with allowTags; empty: the chart's appVersion",
-                                    "default": ""
+                                    "description": "Controller image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
+                                    "default": "0.1.41-d58cff04bb"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -147,7 +147,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Airlock image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-public.sonatype.reportix.com"
+                                    "default": "docker-internal.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
@@ -156,8 +156,8 @@
                                 },
                                 "tag": {
                                     "type": "string",
-                                    "description": "Airlock image tag, used only with allowTags; empty: the chart's appVersion",
-                                    "default": ""
+                                    "description": "Airlock image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
+                                    "default": "0.1.41-d58cff04bb"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -205,7 +205,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Tool server image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-public.sonatype.reportix.com"
+                                    "default": "docker-internal.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
@@ -214,8 +214,8 @@
                                 },
                                 "tag": {
                                     "type": "string",
-                                    "description": "Tool server image tag, used only with allowTags; empty: the chart's appVersion",
-                                    "default": ""
+                                    "description": "Tool server image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
+                                    "default": "0.1.41-d58cff04bb"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -232,6 +232,17 @@
                         }
                     }
                 },
+                "tools": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "callsPerMinute": {
+                            "type": "number",
+                            "description": "The tool calls one person may make in a minute through one version's door, shared between that version's airlock pods; a whole number from 1 to 2147483647 and at least platform.airlock.replicas, or the chart refuses it",
+                            "default": 30
+                        }
+                    }
+                },
                 "airlockPython": {
                     "type": "object",
                     "additionalProperties": false,
@@ -243,7 +254,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Python airlock image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-public.sonatype.reportix.com"
+                                    "default": "docker-internal.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
@@ -252,8 +263,8 @@
                                 },
                                 "tag": {
                                     "type": "string",
-                                    "description": "Python airlock image tag, used only with allowTags; empty: the chart's appVersion",
-                                    "default": ""
+                                    "description": "Python airlock image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
+                                    "default": "0.1.41-d58cff04bb"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -275,7 +286,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Python tool server image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-public.sonatype.reportix.com"
+                                    "default": "docker-internal.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
@@ -284,8 +295,8 @@
                                 },
                                 "tag": {
                                     "type": "string",
-                                    "description": "Python tool server image tag, used only with allowTags; empty: the chart's appVersion",
-                                    "default": ""
+                                    "description": "Python tool server image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
+                                    "default": "0.1.41-d58cff04bb"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -697,7 +708,7 @@
                         },
                         "idleDays": {
                             "type": "number",
-                            "description": "The days without an exchange after which a running draft is stopped; one awaiting approval waits for its reviewer; a whole number from 1 to 2147483647, or the chart refuses it",
+                            "description": "The days without an exchange or a tool_call line after which a running draft is stopped; one awaiting approval waits for its reviewer; a whole number from 1 to 2147483647, or the chart refuses it",
                             "default": 7
                         },
                         "maxPromptChars": {
@@ -866,23 +877,23 @@
                             "properties": {
                                 "registry": {
                                     "type": "string",
-                                    "description": "Keycloak image registry",
-                                    "default": ""
+                                    "description": "Keycloak image registry; the default is the public one, whose image the chart pins by tag",
+                                    "default": "docker-internal.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
-                                    "description": "Keycloak image repository, the stock image: it imports the chart's two realms at its first start",
-                                    "default": "quay.io/keycloak/keycloak"
+                                    "description": "Keycloak image repository: AIsolate's build of the stock Keycloak with its login themes; it imports the chart's two realms at its first start",
+                                    "default": "aisolate/keycloak"
                                 },
                                 "tag": {
                                     "type": "string",
-                                    "description": "Keycloak image tag, used only with allowTags",
-                                    "default": "26.7.3"
+                                    "description": "Keycloak image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
+                                    "default": "0.1.41-d58cff04bb"
                                 },
                                 "digest": {
                                     "type": "string",
-                                    "description": "Keycloak image digest (sha256:…), the chart's pin of 26.7.3; wins over the tag",
-                                    "default": "sha256:29be7252db0a106f1cd2ac17b9a56ff2668073da645638a38b9fc67deeb2d6c4"
+                                    "description": "Keycloak image digest (sha256:…), optional; wins over the tag",
+                                    "default": ""
                                 },
                                 "pullPolicy": {
                                     "type": "string",
@@ -979,7 +990,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Backend image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-public.sonatype.reportix.com"
+                                    "default": "docker-internal.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
@@ -988,8 +999,8 @@
                                 },
                                 "tag": {
                                     "type": "string",
-                                    "description": "Backend image tag, used only with allowTags; empty: the chart's appVersion",
-                                    "default": ""
+                                    "description": "Backend image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
+                                    "default": "0.1.41-d58cff04bb"
                                 },
                                 "digest": {
                                     "type": "string",
