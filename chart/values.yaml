@@ -47,7 +47,7 @@ platform:
       ## @param platform.controller.image.repository Controller image repository
       repository: aisolate/controller
       ## @param platform.controller.image.tag Controller image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.41-d58cff04bb"
+      tag: "0.1.42-e125b4c33c"
       ## @param platform.controller.image.digest Controller image digest (sha256:…), optional; wins over the tag
       digest: ""
       ## @param platform.controller.image.pullPolicy Controller image pull policy
@@ -65,7 +65,7 @@ platform:
       ## @param platform.airlock.image.repository Airlock image repository: the core of every airlock pod the controller renders
       repository: aisolate/airlock
       ## @param platform.airlock.image.tag Airlock image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.41-d58cff04bb"
+      tag: "0.1.42-e125b4c33c"
       ## @param platform.airlock.image.digest Airlock image digest (sha256:…), optional; wins over the tag
       digest: ""
       ## @param platform.airlock.image.pullPolicy Pull policy of every pod the controller renders, airlock and tool server alike
@@ -96,7 +96,7 @@ platform:
       ## @param platform.toolServer.image.repository Tool server image repository: one pod per airlock, rendered by the controller
       repository: aisolate/tool-server
       ## @param platform.toolServer.image.tag Tool server image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.41-d58cff04bb"
+      tag: "0.1.42-e125b4c33c"
       ## @param platform.toolServer.image.digest Tool server image digest (sha256:…), optional; wins over the tag
       digest: ""
     ## @param platform.toolServer.resources [object] Requests and limits of every MCP server (cpu, memory, ephemeral-storage, which holds the fetched code in /tmp, at most 2Gi)
@@ -112,6 +112,11 @@ platform:
         ephemeral-storage: 4Gi
       }
   
+  ## The door to an airlock's tools: an airlock pod relays an outside agent's tool calls to its version's tools
+  tools:
+    ## @param platform.tools.callsPerMinute The tool calls one person may make in a minute through one version's door, shared between that version's airlock pods; a whole number from 1 to 2147483647 and at least platform.airlock.replicas, or the chart refuses it
+    callsPerMinute: 30
+  
   ## The Python runtimes: the airlock and tool server pods of an airlock whose code is Python
   ## (spec.jar.language: python), with the Java pods' pull policy, replicas and resources.
   airlockPython:
@@ -121,7 +126,7 @@ platform:
       ## @param platform.airlockPython.image.repository Python airlock image repository: the airlock pod of an airlock with Python code
       repository: aisolate/airlock-python
       ## @param platform.airlockPython.image.tag Python airlock image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.41-d58cff04bb"
+      tag: "0.1.42-e125b4c33c"
       ## @param platform.airlockPython.image.digest Python airlock image digest (sha256:…), optional; wins over the tag
       digest: ""
   
@@ -132,7 +137,7 @@ platform:
       ## @param platform.toolServerPython.image.repository Python tool server image repository: the MCP server of an airlock with Python code
       repository: aisolate/tool-server-python
       ## @param platform.toolServerPython.image.tag Python tool server image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.41-d58cff04bb"
+      tag: "0.1.42-e125b4c33c"
       ## @param platform.toolServerPython.image.digest Python tool server image digest (sha256:…), optional; wins over the tag
       digest: ""
   
@@ -199,6 +204,7 @@ platform:
         8443
       ]
       
+    
     
     
     
@@ -334,7 +340,7 @@ platform:
       lapseDays: 7
   
   # An airlock that keeps conversations has each person's earlier questions recalled; the backend (headless=false) keeps
-  # them sealed per person, within these bounds. Headless has no backend: a pod keeps them in its memory, until it restarts.
+  # them and their answers sealed per person, within these bounds. Headless has no backend: a pod keeps them in its memory, until it restarts.
   conversations:
     ## @param platform.conversations.retentionDays The default for an airlock that names none: the days a conversation may stay idle before it is removed; a whole number from 1 to 2147483647, or the chart refuses it
     retentionDays: 30
@@ -344,13 +350,15 @@ platform:
     maxExchanges: 200
     ## @param platform.conversations.maxPerPerson Conversations kept per person per airlock: a new one beyond them removes the one idle the longest; a whole number from 1 to 2147483647, or the chart refuses it
     maxPerPerson: 500
+    ## @param platform.conversations.maxAnswerBytes The largest answer document kept: a larger one is not kept, its question is; a whole number from 1 to 16777216, or the chart refuses it
+    maxAnswerBytes: 262144
   
   builder:
     ## @param platform.builder.maxDrafts The running drafts one builder may have in one space, those awaiting approval included; a whole number from 1 to 2147483647, or the chart refuses it
     maxDrafts: 3
     ## @param platform.builder.maxPublished The published built versions one airlock may have; a whole number from 1 to 2147483647, or the chart refuses it
     maxPublished: 20
-    ## @param platform.builder.idleDays The days without an exchange after which a running draft is stopped; one awaiting approval waits for its reviewer; a whole number from 1 to 2147483647, or the chart refuses it
+    ## @param platform.builder.idleDays The days without an exchange or a tool_call line after which a running draft is stopped; one awaiting approval waits for its reviewer; a whole number from 1 to 2147483647, or the chart refuses it
     idleDays: 7
     ## @param platform.builder.maxPromptChars The longest prompt a builder may write, in characters; a whole number from 1 to 2147483647, or the chart refuses it
     maxPromptChars: 8000
@@ -426,7 +434,7 @@ platform:
       ## @param platform.keycloak.image.repository Keycloak image repository: AIsolate's build of the stock Keycloak with its login themes; it imports the chart's two realms at its first start
       repository: aisolate/keycloak
       ## @param platform.keycloak.image.tag Keycloak image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.41-d58cff04bb"
+      tag: "0.1.42-e125b4c33c"
       ## @param platform.keycloak.image.digest Keycloak image digest (sha256:…), optional; wins over the tag
       digest: ""
       ## @param platform.keycloak.image.pullPolicy Keycloak image pull policy
@@ -464,7 +472,7 @@ platform:
       ## @param platform.backend.image.repository Backend image repository
       repository: aisolate/backend
       ## @param platform.backend.image.tag Backend image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.41-d58cff04bb"
+      tag: "0.1.42-e125b4c33c"
       ## @param platform.backend.image.digest Backend image digest (sha256:…), optional; wins over the tag
       digest: ""
       ## @param platform.backend.image.pullPolicy Backend image pull policy

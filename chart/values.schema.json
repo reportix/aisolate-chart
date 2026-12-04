@@ -109,7 +109,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Controller image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.41-d58cff04bb"
+                                    "default": "0.1.42-e125b4c33c"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -157,7 +157,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Airlock image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.41-d58cff04bb"
+                                    "default": "0.1.42-e125b4c33c"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -215,7 +215,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Tool server image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.41-d58cff04bb"
+                                    "default": "0.1.42-e125b4c33c"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -229,6 +229,17 @@
                             "description": "Requests and limits of every MCP server (cpu, memory, ephemeral-storage, which holds the fetched code in /tmp, at most 2Gi)",
                             "additionalProperties": true,
                             "default": "{}"
+                        }
+                    }
+                },
+                "tools": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "callsPerMinute": {
+                            "type": "number",
+                            "description": "The tool calls one person may make in a minute through one version's door, shared between that version's airlock pods; a whole number from 1 to 2147483647 and at least platform.airlock.replicas, or the chart refuses it",
+                            "default": 30
                         }
                     }
                 },
@@ -253,7 +264,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Python airlock image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.41-d58cff04bb"
+                                    "default": "0.1.42-e125b4c33c"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -285,7 +296,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Python tool server image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.41-d58cff04bb"
+                                    "default": "0.1.42-e125b4c33c"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -673,6 +684,11 @@
                             "type": "number",
                             "description": "Conversations kept per person per airlock: a new one beyond them removes the one idle the longest; a whole number from 1 to 2147483647, or the chart refuses it",
                             "default": 500
+                        },
+                        "maxAnswerBytes": {
+                            "type": "number",
+                            "description": "The largest answer document kept: a larger one is not kept, its question is; a whole number from 1 to 16777216, or the chart refuses it",
+                            "default": 262144
                         }
                     }
                 },
@@ -692,7 +708,7 @@
                         },
                         "idleDays": {
                             "type": "number",
-                            "description": "The days without an exchange after which a running draft is stopped; one awaiting approval waits for its reviewer; a whole number from 1 to 2147483647, or the chart refuses it",
+                            "description": "The days without an exchange or a tool_call line after which a running draft is stopped; one awaiting approval waits for its reviewer; a whole number from 1 to 2147483647, or the chart refuses it",
                             "default": 7
                         },
                         "maxPromptChars": {
@@ -893,7 +909,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Keycloak image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.41-d58cff04bb"
+                                    "default": "0.1.42-e125b4c33c"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -1005,7 +1021,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Backend image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.41-d58cff04bb"
+                                    "default": "0.1.42-e125b4c33c"
                                 },
                                 "digest": {
                                     "type": "string",

@@ -386,10 +386,10 @@ echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography 
 err=$(render_with --values "$values/headless.yaml" --set-string platform.llms.bedrock.crossRegion=Any 2>&1 >/dev/null) && fail "the chart rendered platform.llms.bedrock.crossRegion=Any"
 echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography or none" || fail "the render failed, but not on the Bedrock cross-region setting: $err"
 
-echo "conversations: the backend carries the four bounds at the values' defaults and the users' identity provider the pods are given, also beside an operators' provider of its own; the controller's settings name the backend's conversation endpoint on the ingest port with the UI alone"
+echo "conversations: the backend carries the five bounds at the values' defaults and the users' identity provider the pods are given, also beside an operators' provider of its own; the controller's settings name the backend's conversation endpoint on the ingest port with the UI alone"
 backend_var() { yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name == "'"$1"'") | .value'; }
 bounds=$(echo "$ui" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name | test("^AISOLATE_CONVERSATIONS_")) | .name + "=" + .value' | sort | tr '\n' ' ')
-[ "$bounds" = "AISOLATE_CONVERSATIONS_MAX_EXCHANGES=200 AISOLATE_CONVERSATIONS_MAX_PER_PERSON=500 AISOLATE_CONVERSATIONS_MAX_RETENTION_DAYS=90 AISOLATE_CONVERSATIONS_RETENTION_DAYS=30 " ] || fail "the backend does not carry the four conversation bounds at their defaults: $bounds"
+[ "$bounds" = "AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES=262144 AISOLATE_CONVERSATIONS_MAX_EXCHANGES=200 AISOLATE_CONVERSATIONS_MAX_PER_PERSON=500 AISOLATE_CONVERSATIONS_MAX_RETENTION_DAYS=90 AISOLATE_CONVERSATIONS_RETENTION_DAYS=30 " ] || fail "the backend does not carry the five conversation bounds at their defaults: $bounds"
 # A person's token is the users' identity provider's: the backend checks it against the issuer and the keys the pods admit it
 # by, never the operators'. ui and named give the operators an issuer of their own.
 users_keys=$(render_with "${ui_args[@]}" --set platform.identity.jwkSetUri=$users_jwks)
@@ -460,5 +460,37 @@ for key in $whole; do
   echo "$err" | grep -q "platform.$key must be a whole number from 1 to 2147483647" || fail "the render failed, but not on platform.$key: $err"
   [ "$(render_with "${ui_args[@]}" --set platform.$key=5 | backend_var "$var")" = 5 ] || fail "platform.$key=5 given by --set does not render as $var=5"
 done
+
+echo "conversations.maxAnswerBytes: the backend carries it at the value's default and at one set; 0 and 16777217 are refused, 16777216 renders whole"
+[ "$(echo "$ui" | backend_var AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES)" = 262144 ] || fail "the backend does not carry AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES=262144 by default"
+[ "$(render_with "${ui_args[@]}" --set platform.conversations.maxAnswerBytes=5 | backend_var AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES)" = 5 ] || fail "platform.conversations.maxAnswerBytes=5 does not render as AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES=5"
+[ "$(render_with "${ui_args[@]}" --set platform.conversations.maxAnswerBytes=16777216 | backend_var AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES)" = 16777216 ] || fail "platform.conversations.maxAnswerBytes=16777216 does not render whole"
+# A value from a values file is a float64, as operators set values: it must still render whole, not as 1.6777216e+07.
+printf 'platform:\n  conversations:\n    maxAnswerBytes: 16777216\n' > "$TMPDIR_INV/answer.yaml"
+[ "$(render_with "${ui_args[@]}" --values "$TMPDIR_INV/answer.yaml" | backend_var AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES)" = 16777216 ] || fail "platform.conversations.maxAnswerBytes of 16777216 from a values file does not render as AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES=16777216"
+for bad in 0 -1 2.5 16777217 1e20; do
+  printf 'platform:\n  conversations:\n    maxAnswerBytes: %s\n' "$bad" > "$TMPDIR_INV/answer.yaml"
+  err=$(render_with "${ui_args[@]}" --values "$TMPDIR_INV/answer.yaml" 2>&1 >/dev/null) && fail "the chart rendered platform.conversations.maxAnswerBytes=$bad"
+  echo "$err" | grep -q "platform.conversations.maxAnswerBytes must be a whole number from 1 to 16777216" || fail "the render failed, but not on platform.conversations.maxAnswerBytes=$bad: $err"
+done
+
+echo "tools: the controller's settings carry platform.tools.callsPerMinute at its default; one that is not a whole number, is below 1 or below platform.airlock.replicas is refused with the controller's own words"
+[ "$(echo "$prod" | settings | yq -N '.aisolate.controller.tools.callsPerMinute')" = 30 ] || fail "the controller's settings do not carry tools.callsPerMinute at 30: $(echo "$prod" | settings | yq -N '.aisolate.controller.tools')"
+[ "$(render_with --values "$values/headless.yaml" --set platform.tools.callsPerMinute=7 | settings | yq -N '.aisolate.controller.tools.callsPerMinute')" = 7 ] || fail "platform.tools.callsPerMinute=7 does not reach the controller's settings"
+refuse() { # the message the render must carry, then the render's arguments (--set, --values)
+  local want=$1; shift
+  err=$(render_with --values "$values/headless.yaml" "$@" 2>&1 >/dev/null) && fail "the chart rendered $*"
+  echo "$err" | grep -qF "$want" || fail "the render of $* failed, but not with '$want': $err"
+}
+refuse "platform.tools.callsPerMinute is at least 1, not 0" --set platform.tools.callsPerMinute=0
+refuse "platform.tools.callsPerMinute is at least 1, not -3" --set platform.tools.callsPerMinute=-3
+refuse "platform.tools.callsPerMinute is at least platform.airlock.replicas, 3, not 2" --set platform.airlock.replicas=3 --set platform.tools.callsPerMinute=2
+# --set reads 2.5 as a string, which the schema refuses; a values file gives the float the template must refuse itself
+printf 'platform:\n  tools:\n    callsPerMinute: 2.5\n' > "$TMPDIR_INV/tools.yaml"
+refuse "platform.tools.callsPerMinute must be a whole number from 1 to 2147483647" --values "$TMPDIR_INV/tools.yaml"
+printf 'platform:\n  tools:\n    callsPerMinute: 2147483648\n' > "$TMPDIR_INV/tools.yaml"
+refuse "platform.tools.callsPerMinute must be a whole number from 1 to 2147483647" --values "$TMPDIR_INV/tools.yaml"
+refuse "/platform/tools/callsPerMinute" --set platform.tools.callsPerMinute=many
+[ "$(render_with --values "$values/headless.yaml" --set platform.airlock.replicas=3 --set platform.tools.callsPerMinute=3 | settings | yq -N '.aisolate.controller.tools.callsPerMinute')" = 3 ] || fail "a limit equal to platform.airlock.replicas is refused"
 
 echo "render checks passed"
