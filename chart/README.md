@@ -32,6 +32,14 @@ and the namespace's policies. How to install it and which values to set: the
   install whose operators realm is already imported does not gain the role or the user from the upgrade, so create the role
   `aisolate-audit-approver` (and, with `demoUsers`, the user `approver` with that role) in Keycloak's admin console.
 
+  **Upgrading to 0.2.20 and later.** With `platform.keycloak.demoUsers`, the users realm gains the machine client
+  `reporting`, for a gateway's on-behalf-of opt-in, whose secret is the key `reporting-secret` of the Secret. The Secret
+  `keycloak` that the chart generates gains that key on the upgrade; an install that names `platform.keycloak.existingSecret`
+  with `demoUsers` adds `reporting-secret` to its Secret before it upgrades, or Keycloak's pod cannot start. An install whose
+  users realm is already imported does not gain the client from the upgrade either: create `reporting` in Keycloak's admin
+  console (confidential, client credentials alone with a service account, the `aisolate` client scope among its defaults), or
+  delete the claim `keycloak` to import the realms again. No gateway lists it until its `onBehalfOf` names it.
+
 ## Keys, backups and the audit trail
 
 With the UI, the backend's PostgreSQL keeps the spaces, the airlocks, the audit trail and the sealed credentials on the
