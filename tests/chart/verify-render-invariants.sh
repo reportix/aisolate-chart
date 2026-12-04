@@ -340,7 +340,9 @@ kc_secret_ref() { yq -N 'select(.kind == "Deployment" and .metadata.name == "key
 [ "$(echo "$full" | yq -N 'select(.kind == "Secret" and .metadata.name == "keycloak") | .data["reporting-secret"] != null')" = true ] || fail "the Secret keycloak does not carry reporting-secret"
 [ "$(render_with --values "$values/full.yaml" --set platform.keycloak.existingSecret=keycloak-own | kc_secret_ref)" = keycloak-own/reporting-secret ] || fail "with an existing Secret the demo client's secret is not that Secret's reporting-secret"
 [ "$(echo "$quiet" | realm users | jq '[.clients[] | select(.clientId == "reporting")] | length')" = 0 ] || fail "demoUsers=false still imports the demo client reporting"
-echo "$full" | grep -q onBehalfOf && fail "the chart names a client in a gateway's onBehalfOf"
+# A key named onBehalfOf anywhere, YAML or JSON (escaped inside a string too); the demo client's name may say the word. Read
+# from a here-string: grep -q closing a pipe early would fail echo with SIGPIPE, which pipefail reads as no match
+grep -qE 'onBehalfOf\\?"?[[:space:]]*:' <<<"$full" && fail "the chart names a client in a gateway's onBehalfOf"
 
 echo "Monitoring: the backend reads the trace store and Prometheus only when they are named, each through its peer on its port alone; the sample chat renders without the UI and reaches the DNS and the ingress controller alone"
 for store in "tracing jaeger 16686" "metrics prometheus 9090"; do
