@@ -575,6 +575,32 @@
                         }
                     }
                 },
+                "conversations": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "retentionDays": {
+                            "type": "number",
+                            "description": "The default for an airlock that names none: the days a conversation may stay idle before it is removed; a whole number from 1 to 2147483647, or the chart refuses it",
+                            "default": 30
+                        },
+                        "maxRetentionDays": {
+                            "type": "number",
+                            "description": "The cap on any airlock's retention, and on the default above; a whole number from 1 to 2147483647, or the chart refuses it",
+                            "default": 90
+                        },
+                        "maxExchanges": {
+                            "type": "number",
+                            "description": "Exchanges kept per conversation: an append beyond them removes the oldest; a whole number from 1 to 2147483647, or the chart refuses it",
+                            "default": 200
+                        },
+                        "maxPerPerson": {
+                            "type": "number",
+                            "description": "Conversations kept per person per airlock: a new one beyond them removes the one idle the longest; a whole number from 1 to 2147483647, or the chart refuses it",
+                            "default": 500
+                        }
+                    }
+                },
                 "builder": {
                     "type": "object",
                     "additionalProperties": false,

@@ -283,25 +283,75 @@ echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography 
 err=$(render_with --values "$values/headless.yaml" --set-string platform.llms.bedrock.crossRegion=Any 2>&1 >/dev/null) && fail "the chart rendered platform.llms.bedrock.crossRegion=Any"
 echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography or none" || fail "the render failed, but not on the Bedrock cross-region setting: $err"
 
-echo "builders: the backend carries the four builder limits, at the values' defaults; a limit that is not a whole number from 1 to 2147483647 is refused; a large one renders whole"
+echo "conversations: the backend carries the four bounds at the values' defaults and the users' identity provider the pods are given, also beside an operators' provider of its own; the controller's settings name the backend's conversation endpoint on the ingest port with the UI alone"
+backend_var() { yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name == "'"$1"'") | .value'; }
+bounds=$(echo "$ui" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name | test("^AISOLATE_CONVERSATIONS_")) | .name + "=" + .value' | sort | tr '\n' ' ')
+[ "$bounds" = "AISOLATE_CONVERSATIONS_MAX_EXCHANGES=200 AISOLATE_CONVERSATIONS_MAX_PER_PERSON=500 AISOLATE_CONVERSATIONS_MAX_RETENTION_DAYS=90 AISOLATE_CONVERSATIONS_RETENTION_DAYS=30 " ] || fail "the backend does not carry the four conversation bounds at their defaults: $bounds"
+# A person's token is the users' identity provider's: the backend checks it against the issuer and the keys the pods admit it
+# by, never the operators'. ui and named give the operators an issuer of their own.
+users_keys=$(render_with "${ui_args[@]}" --set platform.identity.jwkSetUri=$users_jwks)
+for doc in "$full" "$ui" "$named" "$users_keys"; do
+  pods=$(echo "$doc" | settings_identity | jq -r '.issuerUri + " " + (.jwkSetUri // "")')
+  checked="$(echo "$doc" | backend_var AISOLATE_USERS_ISSUER_URI) $(echo "$doc" | backend_var AISOLATE_USERS_JWK_SET_URI)"
+  [ "$checked" = "$pods" ] || fail "the backend checks a person's token against '$checked', not the users' identity provider the pods are given: '$pods'"
+done
+[ "$(echo "$ui" | backend_var AISOLATE_USERS_ISSUER_URI) $(echo "$users_keys" | backend_var AISOLATE_USERS_JWK_SET_URI)" = "https://idp.example.com/realms/customer $users_jwks" ] \
+  || fail "beside the operators' own issuer the backend does not check a person's token against the users' issuer and keys"
+conversations_url() { settings | yq -N '.aisolate.controller.conversations.url'; }
+[ "$(echo "$full" | conversations_url)" = "http://backend.aisolate.svc:8085/v1/conversations" ] || fail "headless=false does not point the airlock pods at the backend's conversations on its ingest port: $(echo "$full" | conversations_url)"
+elsewhere=$(helm template t chart --namespace elsewhere --values "$TEST_DIR/digests.yaml" "${ui_args[@]}" | conversations_url)
+[ "$elsewhere" = "http://backend.elsewhere.svc:8085/v1/conversations" ] || fail "the conversation endpoint does not follow the release's namespace: $elsewhere"
+[ "$(echo "$prod" | conversations_url)" = "" ] || fail "headless points the airlock pods at conversations a backend it has not would keep: $(echo "$prod" | conversations_url)"
+
+echo "the backend reaches the users' identity provider by the pods' own peer on its port alone, once when it is the operators' too, by HTTPS to a public address when it has none, and headless not at all; that peer and the bounds reach no other policy"
+backend_egress() { yq -N -o json -I0 'select(.kind == "NetworkPolicy" and .metadata.name == "backend") | .spec.egress[]' | jq -S -c .; }
+users_peer=(--set 'platform.identity.egress.namespaceSelector.kubernetes\.io/metadata\.name=idp' --set platform.identity.egress.podSelector.app=users-idp --set platform.identity.egress.port=9443)
+operators_peer=(--set platform.identity.operators.egress.cidr=10.1.2.3/32 --set platform.identity.operators.egress.port=8444)
+users_rule='{"ports":[{"port":9443,"protocol":"TCP"}],"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"idp"}},"podSelector":{"matchLabels":{"app":"users-idp"}}}]}'
+operators_rule='{"ports":[{"port":8444,"protocol":"TCP"}],"to":[{"ipBlock":{"cidr":"10.1.2.3/32"}}]}'
+# Two providers, each in the cluster with a peer of its own: a rule to each, on its port, and no public address.
+apart=$(render_with "${ui_args[@]}" "${users_peer[@]}" "${operators_peer[@]}" --set platform.conversations.maxExchanges=7) || fail "two identity providers with a peer each do not render"
+[ "$(echo "$apart" | backend_egress | grep -c -x -F "$users_rule")" = 1 ] || fail "the backend does not reach the users' identity provider once, by the pods' peer on its port alone: $(echo "$apart" | backend_egress)"
+[ "$(echo "$apart" | backend_egress | grep -c -x -F "$operators_rule")" = 1 ] || fail "the backend does not reach the operators' identity provider once, by its peer on its port alone: $(echo "$apart" | backend_egress)"
+[ -z "$(echo "$apart" | public_rule backend)" ] || fail "with both identity providers in the cluster the backend still reaches public addresses"
+[ "$(echo "$apart" | backend_egress | grep -c .)" = 5 ] || fail "the backend reaches more than the DNS, its database, the two identity providers and the API server: $(echo "$apart" | backend_egress)"
+# One provider for both: the operators' peer falls back to the users' (shared), names the same peer (same), or both are the
+# chart's Keycloak (full). The rule is there once.
+shared=$(render_with "${ui_args[@]}" "${users_peer[@]}")
+same=$(render_with "${ui_args[@]}" "${users_peer[@]}" --set 'platform.identity.operators.egress.namespaceSelector.kubernetes\.io/metadata\.name=idp' --set platform.identity.operators.egress.podSelector.app=users-idp --set platform.identity.operators.egress.port=9443)
+for doc in "$shared" "$same"; do
+  [ "$(echo "$doc" | backend_egress | grep -c -x -F "$users_rule") $(echo "$doc" | backend_egress | grep -c .)" = "1 4" ] || fail "one identity provider for both is not one rule beside the DNS, the database and the API server: $(echo "$doc" | backend_egress)"
+done
+[ "$(echo "$full" | backend_egress | grep -c '"app":"keycloak"')" = 1 ] || fail "the chart's Keycloak, both providers' peer, is not one rule on the backend"
+# The users' provider outside the cluster has no peer: HTTPS to a public address, once, beside the operators' own peer; with
+# both outside, the one public rule serves both (the peers check above, on ui).
+users_outside=$(render_with "${ui_args[@]}" "${operators_peer[@]}")
+[ "$(echo "$users_outside" | public_rule backend)" = "$public" ] || fail "with the operators' provider in the cluster the backend reaches the users' outside it not by HTTPS to a public address alone, once: $(echo "$users_outside" | public_rule backend)"
+[ "$(echo "$users_outside" | backend_egress | grep -c -x -F "$operators_rule") $(echo "$users_outside" | backend_egress | grep -c .)" = "1 5" ] || fail "the users' provider outside the cluster adds more than the public rule: $(echo "$users_outside" | backend_egress)"
+echo "$prod" | yq -N 'select(.metadata.name == "backend") | .kind' | grep . && fail "headless renders a backend"
+others() { yq -N -o json -I0 'select(.kind == "NetworkPolicy" and .metadata.name != "backend")' | jq -S -c .; }
+[ "$(echo "$apart" | others)" = "$(echo "$ui" | others)" ] || fail "the identity providers' peers or the conversation bounds reach a NetworkPolicy beside the backend's"
+
+echo "builders: the backend carries the four builder limits, at the values' defaults"
 limits=$(echo "$ui" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name | test("^AISOLATE_BUILDER_")) | .name + "=" + .value' | sort | tr '\n' ' ')
 [ "$limits" = "AISOLATE_BUILDER_IDLE_DAYS=7 AISOLATE_BUILDER_MAX_DRAFTS=3 AISOLATE_BUILDER_MAX_PROMPT_CHARS=8000 AISOLATE_BUILDER_MAX_PUBLISHED=20 " ] || fail "the backend does not carry the four builder limits at their defaults: $limits"
 
-for key in maxDrafts maxPublished idleDays maxPromptChars; do
+echo "the backend's whole numbers, the builder limits and the conversation bounds: one that is not a whole number from 1 to 2147483647 is refused; a large one renders whole"
+whole="builder.maxDrafts builder.maxPublished builder.idleDays builder.maxPromptChars conversations.retentionDays conversations.maxRetentionDays conversations.maxExchanges conversations.maxPerPerson"
+for key in $whole; do
   for bad in 0 -1 2.5 2147483648 1e20; do
-    printf 'platform:\n  builder:\n    %s: %s\n' "$key" "$bad" > "$TMPDIR_INV/builder.yaml"
-    err=$(render_with "${ui_args[@]}" --values "$TMPDIR_INV/builder.yaml" 2>&1 >/dev/null) && fail "the chart rendered platform.builder.$key=$bad"
-    echo "$err" | grep -q "platform.builder.$key must be a whole number from 1 to 2147483647" || fail "the render failed, but not on the builder limit: $err"
+    printf 'platform:\n  %s:\n    %s: %s\n' "${key%%.*}" "${key#*.}" "$bad" > "$TMPDIR_INV/whole.yaml"
+    err=$(render_with "${ui_args[@]}" --values "$TMPDIR_INV/whole.yaml" 2>&1 >/dev/null) && fail "the chart rendered platform.$key=$bad"
+    echo "$err" | grep -q "platform.$key must be a whole number from 1 to 2147483647" || fail "the render failed, but not on platform.$key: $err"
   done
 done
-builder_env() { yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name == "'"$1"'") | .value'; }
-for key in maxDrafts maxPublished idleDays maxPromptChars; do
-  var=AISOLATE_BUILDER_$(echo "$key" | sed 's/[A-Z]/_&/g' | tr a-z A-Z)
-  printf 'platform:\n  builder:\n    %s: 2147483647\n' "$key" > "$TMPDIR_INV/builder.yaml"
-  [ "$(render_with "${ui_args[@]}" --values "$TMPDIR_INV/builder.yaml" | builder_env "$var")" = 2147483647 ] || fail "$key of 2147483647 from a values file does not render as $var=2147483647"
-  err=$(render_with "${ui_args[@]}" --set platform.builder.$key=0 2>&1 >/dev/null) && fail "the chart rendered platform.builder.$key=0 given by --set"
-  echo "$err" | grep -q "platform.builder.$key must be a whole number from 1 to 2147483647" || fail "the render failed, but not on the builder limit: $err"
-  [ "$(render_with "${ui_args[@]}" --set platform.builder.$key=5 | builder_env "$var")" = 5 ] || fail "platform.builder.$key=5 given by --set does not render as $var=5"
+for key in $whole; do
+  var=AISOLATE_$(echo "$key" | sed 's/\./_/; s/[A-Z]/_&/g' | tr a-z A-Z)
+  printf 'platform:\n  %s:\n    %s: 2147483647\n' "${key%%.*}" "${key#*.}" > "$TMPDIR_INV/whole.yaml"
+  [ "$(render_with "${ui_args[@]}" --values "$TMPDIR_INV/whole.yaml" | backend_var "$var")" = 2147483647 ] || fail "$key of 2147483647 from a values file does not render as $var=2147483647"
+  err=$(render_with "${ui_args[@]}" --set platform.$key=0 2>&1 >/dev/null) && fail "the chart rendered platform.$key=0 given by --set"
+  echo "$err" | grep -q "platform.$key must be a whole number from 1 to 2147483647" || fail "the render failed, but not on platform.$key: $err"
+  [ "$(render_with "${ui_args[@]}" --set platform.$key=5 | backend_var "$var")" = 5 ] || fail "platform.$key=5 given by --set does not render as $var=5"
 done
 
 echo "render checks passed"

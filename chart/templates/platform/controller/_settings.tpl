@@ -53,13 +53,15 @@ aisolate:
     corsAllowedOrigins: {{ .Values.platform.airlock.corsAllowedOrigins | quote }}
     observability:
       otlpEndpoint: {{ .Values.platform.observability.otlpEndpoint | quote }}
-    {{- /* No backend headless: the airlock pods keep their stdout lines alone, and no airlock's code can be fetched. */}}
+    {{- /* No backend headless: the airlock pods keep their stdout lines alone, no airlock's code can be fetched, and an airlock that keeps conversations keeps them in its pod's memory. */}}
     code:
       url: {{ ternary "" (printf "http://backend.%s.svc:8085/v1/code" .Release.Namespace) .Values.headless | quote }}
     audit:
       url: {{ ternary "" (printf "http://backend.%s.svc:8085/v1/audit/events" .Release.Namespace) .Values.headless | quote }}
       failClosed: {{ .Values.platform.audit.failClosed }}
       stdout: {{ .Values.platform.audit.stdout }}
+    conversations:
+      url: {{ ternary "" (printf "http://backend.%s.svc:8085/v1/conversations" .Release.Namespace) .Values.headless | quote }}
     llms:
       bedrock:
         crossRegion: {{ .Values.platform.llms.bedrock.crossRegion }}

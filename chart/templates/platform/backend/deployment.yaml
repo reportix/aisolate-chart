@@ -1,8 +1,8 @@
 {{- if not .Values.headless }}
-{{- /* The backend refuses a limit below 1, above 2147483647 (a Java int) or not a whole number, and Recreate stops the running one first: refuse it here. */ -}}
-{{- range $k, $v := dict "maxDrafts" .Values.platform.builder.maxDrafts "maxPublished" .Values.platform.builder.maxPublished "idleDays" .Values.platform.builder.idleDays "maxPromptChars" .Values.platform.builder.maxPromptChars }}
+{{- /* The backend refuses a limit or a bound below 1, above 2147483647 (a Java int) or not a whole number, and Recreate stops the running one first: refuse it here. */ -}}
+{{- range $k, $v := dict "builder.maxDrafts" .Values.platform.builder.maxDrafts "builder.maxPublished" .Values.platform.builder.maxPublished "builder.idleDays" .Values.platform.builder.idleDays "builder.maxPromptChars" .Values.platform.builder.maxPromptChars "conversations.retentionDays" .Values.platform.conversations.retentionDays "conversations.maxRetentionDays" .Values.platform.conversations.maxRetentionDays "conversations.maxExchanges" .Values.platform.conversations.maxExchanges "conversations.maxPerPerson" .Values.platform.conversations.maxPerPerson }}
 {{- $v := float64 $v }}
-{{- if or (lt $v 1.0) (gt $v 2147483647.0) (ne $v (floor $v)) }}{{ fail (printf "platform.builder.%s must be a whole number from 1 to 2147483647" $k) }}{{ end }}
+{{- if or (lt $v 1.0) (gt $v 2147483647.0) (ne $v (floor $v)) }}{{ fail (printf "platform.%s must be a whole number from 1 to 2147483647" $k) }}{{ end }}
 {{- end }}
 apiVersion: apps/v1
 kind: Deployment
@@ -54,6 +54,12 @@ spec:
               value: {{ include "aisolate.identity.operators.jwkSetUri" . | quote }}
             - name: AISOLATE_ROLES_CLAIM
               value: {{ .Values.platform.identity.operators.rolesClaim | default .Values.platform.identity.rolesClaim | quote }}
+            # The users' identity provider, as the pods are given it: when a pod opens a person's conversation on the ingest
+            # port, the backend checks that person's token as the pod admitted it; never on the API, which keeps the operators'.
+            - name: AISOLATE_USERS_ISSUER_URI
+              value: {{ include "aisolate.identity.issuerUri" . | quote }}
+            - name: AISOLATE_USERS_JWK_SET_URI
+              value: {{ include "aisolate.identity.jwkSetUri" . | quote }}
             # The release's host: every endpoint the AIsolate UI shows and the CLI prints is the pod's.
             - name: AISOLATE_PUBLIC_URL
               value: {{ .Values.platform.ingress.publicUrl | quote }}
@@ -61,7 +67,7 @@ spec:
               value: "{{ include "aisolate.scheme" . }}://{{ .Values.platform.frontend.host }}"
             - name: AISOLATE_CLUSTER_NAMESPACE
               value: {{ .Release.Namespace | quote }}
-            # The ingest port: the airlock pods hand their audit lines over, both pods fetch their code, each with its airlock's token.
+            # The ingest port: the airlock pods hand their audit lines over and keep their conversations, both pods fetch their code, each with its airlock's token.
             - name: AISOLATE_AUDIT_INGEST_KEY
               valueFrom:
                 secretKeyRef:
@@ -90,6 +96,14 @@ spec:
               value: "8085"
             - name: AISOLATE_AUDIT_RETENTION_MONTHS
               value: {{ .Values.platform.audit.retentionMonths | quote }}
+            - name: AISOLATE_CONVERSATIONS_RETENTION_DAYS
+              value: {{ .Values.platform.conversations.retentionDays | int64 | quote }}
+            - name: AISOLATE_CONVERSATIONS_MAX_RETENTION_DAYS
+              value: {{ .Values.platform.conversations.maxRetentionDays | int64 | quote }}
+            - name: AISOLATE_CONVERSATIONS_MAX_EXCHANGES
+              value: {{ .Values.platform.conversations.maxExchanges | int64 | quote }}
+            - name: AISOLATE_CONVERSATIONS_MAX_PER_PERSON
+              value: {{ .Values.platform.conversations.maxPerPerson | int64 | quote }}
             - name: AISOLATE_BUILDER_MAX_DRAFTS
               value: {{ .Values.platform.builder.maxDrafts | int64 | quote }}
             - name: AISOLATE_BUILDER_MAX_PUBLISHED
@@ -115,7 +129,8 @@ spec:
           ports:
             - name: http
               containerPort: 8080
-            # The pods' port alone: the airlock pods' POST /v1/audit/events and both pods' GET /v1/code/…, no other path.
+            # The pods' port alone: the airlock pods' POST /v1/audit/events, their conversations' POST /v1/conversations/open and
+            # /v1/conversations/exchanges, and both pods' GET /v1/code/…, no other path.
             - name: ingest
               containerPort: 8085
             # Actuator: the kubelet's probes and the scraper's metrics; no Service exposes it.
