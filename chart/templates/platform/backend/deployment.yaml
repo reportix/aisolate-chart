@@ -151,6 +151,8 @@ spec:
               value: {{ .Values.platform.audit.openings.hours | int64 | quote }}
             - name: AISOLATE_AUDIT_OPENINGS_LAPSE_DAYS
               value: {{ .Values.platform.audit.openings.lapseDays | int64 | quote }}
+            - name: AISOLATE_AUDIT_TEXT
+              value: {{ .Values.platform.audit.text | quote }}
             {{- /* The backend sizes its largest audit line by the gateways' limits, which the controller gives the gateway pods from the same values. */}}
             - name: AISOLATE_GATEWAY_MAX_REQUEST_BYTES
               value: {{ include "aisolate.gatewayLimit" (dict "name" "platform.gateway.maxRequestBytes" "value" .Values.platform.gateway.maxRequestBytes "min" 1) | quote }}

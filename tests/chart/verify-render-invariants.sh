@@ -386,6 +386,36 @@ echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography 
 err=$(render_with --values "$values/headless.yaml" --set-string platform.llms.bedrock.crossRegion=Any 2>&1 >/dev/null) && fail "the chart rendered platform.llms.bedrock.crossRegion=Any"
 echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography or none" || fail "the render failed, but not on the Bedrock cross-region setting: $err"
 
+echo "platform.audit.text reaches the backend and the controller's settings (sealed by default), Helm's notes carry the notice on clear alone, and anything but sealed or clear is refused, headless too"
+audit_text() { echo "$1" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "AISOLATE_AUDIT_TEXT") | .value'; }
+# helm template prints no notes; a client-side dry run does, and reaches no cluster.
+notes() { helm install t chart --namespace aisolate --dry-run=client --values "$TEST_DIR/digests.yaml" "$@" | sed -n '/^NOTES:/,$p'; }
+notice="This install does not seal audit text. Every question, answer and tool argument is kept in clear, and the admin, the auditors and each space's developers read it. Use it for development only."
+[ "$(audit_text "$full")" = sealed ] || fail "the backend does not default AISOLATE_AUDIT_TEXT to sealed: $(audit_text "$full")"
+[ "$(echo "$full" | settings | yq -N '.aisolate.controller.audit.text')" = sealed ] || fail "the controller's settings do not default audit.text to sealed"
+[ "$(echo "$prod" | settings | yq -N '.aisolate.controller.audit.text')" = sealed ] || fail "headless's settings do not default audit.text to sealed"
+notes --values "$values/full.yaml" | grep -F -- "$notice" && fail "Helm's notes carry the clear notice on a sealing install"
+clear_full=$(render_with --values "$values/full.yaml" --set platform.audit.text=clear)
+[ "$(audit_text "$clear_full")" = clear ] || fail "platform.audit.text=clear does not reach the backend: $(audit_text "$clear_full")"
+[ "$(echo "$clear_full" | settings | yq -N '.aisolate.controller.audit.text')" = clear ] || fail "platform.audit.text=clear does not reach the controller's settings"
+[ "$(render_with --values "$values/headless.yaml" --set platform.audit.text=clear | settings | yq -N '.aisolate.controller.audit.text')" = clear ] || fail "platform.audit.text=clear does not reach headless's settings"
+notes --values "$values/full.yaml" --set platform.audit.text=clear | grep -F -- "$notice" >/dev/null || fail "Helm's notes lack the notice on a clear install"
+notes --values "$values/headless.yaml" --set platform.audit.text=clear | grep -F -- "$notice" >/dev/null || fail "Helm's notes lack the notice on a clear headless install"
+# The schema admits any string: the template's message is the refusal, with the schema and without it, and shows no value.
+for bad in plain Clear CLEAR " clear" ""; do
+  for values_file in full headless; do
+    err=$(render_with --values "$values/$values_file.yaml" --set-string "platform.audit.text=$bad" 2>&1 >/dev/null) && fail "the chart rendered platform.audit.text='$bad' ($values_file)"
+    case "$err" in *"platform.audit.text must be sealed or clear"*) ;; *) fail "platform.audit.text='$bad' was refused, but not by the template's message: $err" ;; esac
+  done
+done
+refused "platform.audit.text must be sealed or clear" --values "$values/full.yaml" --set platform.audit.text=plain --skip-schema-validation
+refused "platform.audit.text must be sealed or clear" --values "$values/full.yaml" --set-json platform.audit.text=true --skip-schema-validation
+err=$(render_with --values "$values/full.yaml" --set-string platform.audit.text=plain 2>&1 >/dev/null) && fail "the chart rendered platform.audit.text=plain"
+case "$err" in *plain*) fail "the refusal of platform.audit.text=plain shows the value: $err" ;; esac
+# The notice stands apart: a blank line after it, before the status line.
+[ -z "$(notes --values "$values/full.yaml" --set platform.audit.text=clear | grep -A1 -F -- "WARNING: $notice" | sed -n 2p)" ] \
+  || fail "Helm's notes run the clear notice into the next line"
+
 echo "conversations: the backend carries the five bounds at the values' defaults and the users' identity provider the pods are given, also beside an operators' provider of its own; the controller's settings name the backend's conversation endpoint on the ingest port with the UI alone"
 backend_var() { yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name == "'"$1"'") | .value'; }
 bounds=$(echo "$ui" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name | test("^AISOLATE_CONVERSATIONS_")) | .name + "=" + .value' | sort | tr '\n' ' ')
