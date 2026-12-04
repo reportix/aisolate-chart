@@ -331,6 +331,10 @@ users_outside=$(render_with "${ui_args[@]}" "${operators_peer[@]}")
 echo "$prod" | yq -N 'select(.metadata.name == "backend") | .kind' | grep . && fail "headless renders a backend"
 others() { yq -N -o json -I0 'select(.kind == "NetworkPolicy" and .metadata.name != "backend")' | jq -S -c .; }
 [ "$(echo "$apart" | others)" = "$(echo "$ui" | others)" ] || fail "the identity providers' peers or the conversation bounds reach a NetworkPolicy beside the backend's"
+# ui renders neither the chart's Keycloak nor the chat nor the egress proxy: the same comparison on full covers their policies,
+# Keycloak's the likeliest to take an identity provider's peer.
+full_apart=$(render_with --values "$values/full.yaml" "${users_peer[@]}" "${operators_peer[@]}" --set platform.conversations.maxExchanges=7) || fail "everything on, with a peer for each identity provider, does not render"
+[ "$(echo "$full_apart" | others)" = "$(echo "$full" | others)" ] || fail "the identity providers' peers or the conversation bounds reach a NetworkPolicy beside the backend's, everything on"
 
 echo "builders: the backend carries the four builder limits, at the values' defaults"
 limits=$(echo "$ui" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name | test("^AISOLATE_BUILDER_")) | .name + "=" + .value' | sort | tr '\n' ' ')
