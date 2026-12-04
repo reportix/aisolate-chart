@@ -169,12 +169,18 @@ for pair in APPROVALS:2 MAX_DAYS:31 HOURS:8 LAPSE_DAYS:7; do
 done
 op=platform.audit.openings
 [ "$(opening "$(render_with --values "$values/full.yaml" --set-json $op.hours=1000000)" HOURS)" = 1000000 ] || fail "$op.hours=1000000 does not reach the backend as 1000000"
-for bad in "$op.approvals=0" "$op.approvals=3"; do
-  err=$(render_with --values "$values/full.yaml" --set "$bad" 2>&1 >/dev/null) && fail "the chart rendered $bad"
+[ "$(opening "$(render_with --values "$values/full.yaml" --set $op.approvals=1)" APPROVALS)" = 1 ] || fail "$op.approvals=1 does not reach the backend as 1"
+for bad in "--set $op.approvals=0" "--set $op.approvals=3" "--set-json $op.approvals=1.5" "--set-json $op.approvals=null"; do
+  err=$(render_with --values "$values/full.yaml" $bad 2>&1 >/dev/null) && fail "the chart rendered $bad"
   case "$err" in *"$op.approvals must be 1 or 2"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
 done
+for pair in maxDays:MAX_DAYS hours:HOURS lapseDays:LAPSE_DAYS; do
+  for ok in 1 2147483647; do
+    [ "$(opening "$(render_with --values "$values/full.yaml" --set-json $op.${pair%:*}=$ok)" "${pair#*:}")" = "$ok" ] || fail "$op.${pair%:*}=$ok does not reach the backend as $ok"
+  done
+done
 for name in maxDays hours lapseDays; do
-  for bad in "--set $op.$name=0" "--set-json $op.$name=1.5" "--set-json $op.$name=2147483648" "--set-json $op.$name=null"; do
+  for bad in "--set $op.$name=-1" "--set $op.$name=0" "--set-json $op.$name=1.5" "--set-json $op.$name=2147483648" "--set-json $op.$name=null"; do
     err=$(render_with --values "$values/full.yaml" $bad 2>&1 >/dev/null) && fail "the chart rendered $bad"
     case "$err" in *"$op.$name must be a whole number from 1 to 2147483647"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
   done
