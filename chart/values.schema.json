@@ -579,22 +579,22 @@
                             "properties": {
                                 "approvals": {
                                     "type": "number",
-                                    "description": "Approvals a request to read a person's audit text needs: 2, an approver other than its requester; 1, none",
+                                    "description": "Approvals a request to read a person's audit text needs: 2, an approver other than its requester; 1, none; 1 or 2, or the chart refuses it",
                                     "default": 2
                                 },
                                 "maxDays": {
                                     "type": "number",
-                                    "description": "Longest period, in days, one request may name",
+                                    "description": "Longest period, in days, one request may name; a whole number from 1 to 2147483647, or the chart refuses it",
                                     "default": 31
                                 },
                                 "hours": {
                                     "type": "number",
-                                    "description": "How long an approved opening stays open",
+                                    "description": "How long an approved opening stays open; a whole number from 1 to 2147483647, or the chart refuses it",
                                     "default": 8
                                 },
                                 "lapseDays": {
                                     "type": "number",
-                                    "description": "Days after which an undecided request lapses",
+                                    "description": "Days after which an undecided request lapses; a whole number from 1 to 36500, or the chart refuses it",
                                     "default": 7
                                 }
                             }

@@ -174,15 +174,15 @@ for bad in "--set $op.approvals=0" "--set $op.approvals=3" "--set-json $op.appro
   err=$(render_with --values "$values/full.yaml" $bad 2>&1 >/dev/null) && fail "the chart rendered $bad"
   case "$err" in *"$op.approvals must be 1 or 2"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
 done
-for pair in maxDays:MAX_DAYS hours:HOURS lapseDays:LAPSE_DAYS; do
-  for ok in 1 2147483647; do
-    [ "$(opening "$(render_with --values "$values/full.yaml" --set-json $op.${pair%:*}=$ok)" "${pair#*:}")" = "$ok" ] || fail "$op.${pair%:*}=$ok does not reach the backend as $ok"
+# maxDays and hours are bound by the backend's int; lapseDays by a hundred years, which the database counts back from now.
+for setting in maxDays:MAX_DAYS:2147483647 hours:HOURS:2147483647 lapseDays:LAPSE_DAYS:36500; do
+  IFS=: read -r name env most <<< "$setting"
+  for ok in 1 "$most"; do
+    [ "$(opening "$(render_with --values "$values/full.yaml" --set-json $op.$name=$ok)" "$env")" = "$ok" ] || fail "$op.$name=$ok does not reach the backend as $ok"
   done
-done
-for name in maxDays hours lapseDays; do
-  for bad in "--set $op.$name=-1" "--set $op.$name=0" "--set-json $op.$name=1.5" "--set-json $op.$name=2147483648" "--set-json $op.$name=null"; do
+  for bad in "--set $op.$name=-1" "--set $op.$name=0" "--set-json $op.$name=1.5" "--set-json $op.$name=$((most + 1))" "--set-json $op.$name=null"; do
     err=$(render_with --values "$values/full.yaml" $bad 2>&1 >/dev/null) && fail "the chart rendered $bad"
-    case "$err" in *"$op.$name must be a whole number from 1 to 2147483647"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
+    case "$err" in *"$op.$name must be a whole number from 1 to $most"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
   done
 done
 # The whole render, the controller's settings included: the backend's variable is the one place the name may stand.

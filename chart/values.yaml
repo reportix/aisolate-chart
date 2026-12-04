@@ -301,13 +301,13 @@ platform:
       ## @param platform.audit.keys.newPerMinute Attempts to make a new person key one airlock may cause per minute, over all its versions; beyond them its new askers are refused with 503 "audit unavailable" until the minute passed, or, with platform.audit.failClosed false, answered with their lines dropped
       newPerMinute: 60
     openings:
-      ## @param platform.audit.openings.approvals Approvals a request to read a person's audit text needs: 2, an approver other than its requester; 1, none
+      ## @param platform.audit.openings.approvals Approvals a request to read a person's audit text needs: 2, an approver other than its requester; 1, none; 1 or 2, or the chart refuses it
       approvals: 2
-      ## @param platform.audit.openings.maxDays Longest period, in days, one request may name
+      ## @param platform.audit.openings.maxDays Longest period, in days, one request may name; a whole number from 1 to 2147483647, or the chart refuses it
       maxDays: 31
-      ## @param platform.audit.openings.hours How long an approved opening stays open
+      ## @param platform.audit.openings.hours How long an approved opening stays open; a whole number from 1 to 2147483647, or the chart refuses it
       hours: 8
-      ## @param platform.audit.openings.lapseDays Days after which an undecided request lapses
+      ## @param platform.audit.openings.lapseDays Days after which an undecided request lapses; a whole number from 1 to 36500, or the chart refuses it
       lapseDays: 7
   
   # An airlock that keeps conversations has each person's earlier questions recalled; the backend (headless=false) keeps
