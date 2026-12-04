@@ -735,6 +735,8 @@ spec:
                 secretKeyRef:
                   name: credentials-key
                   key: key
+            - name: AISOLATE_AUDIT_KEYS_PROVIDER
+              value: "secret"
             - name: AISOLATE_AUDIT_KEY
               valueFrom:
                 secretKeyRef:

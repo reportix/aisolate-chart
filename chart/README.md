@@ -38,18 +38,19 @@ With the UI, the backend's PostgreSQL keeps the spaces, the airlocks, the audit 
 PersistentVolumeClaim `db` (the cluster's default StorageClass unless `persistence.postgres.storage` names one). `helm uninstall`
 deletes it: back it up, the audit trail is only as durable as that database.
 
-The chart generates four Secrets on the first install and keeps them on upgrades: `db`, the database's password (the backend
+The chart generates these Secrets on the first install and keeps them on upgrades: `db`, the database's password (the backend
 and the database read it); `audit-ingest`, the ingest key (the controller derives each airlock's tokens from it and the backend
 checks them: only those two read it); `credentials-key`, the key the backend seals every typed model API key and data source
-login with, AES-256-GCM (only the backend reads it); and `audit-key`, the master key the backend wraps every person's keys
-under, 32 random bytes base64-encoded (handed to the backend's pod alone). The controller's Role reads and writes every Secret
+login with, AES-256-GCM (only the backend reads it); and, with `platform.audit.keys.provider` `secret` (the default) alone,
+`audit-key`, the master key the backend wraps every person's keys under, 32 random bytes base64-encoded (handed to the
+backend's pod alone). The controller's Role reads and writes every Secret
 of the namespace, which it needs for the airlocks' own, so a generated key is kept from the controller by what its pod is
 given, not by what it may read. Losing the credentials key loses every stored credential: back it up with the database. The
 Secrets the pods already hold keep working, and re-entering a credential in the UI makes it revealable again. Losing
 `audit-key` loses every person's key: back it up as well. Where the chart is rendered without cluster access (Argo CD,
 `helm template`) it cannot keep a generated key: set the matching `existingSecret`; rolling the pods after a rotation is then
 yours. The master key is not rotated: a new one opens none of the stored keys, and this version cannot wrap them again. So
-such a render must name `platform.audit.keys.existingSecret`, or every render makes a new master key.
+such a render with `secret` must name `platform.audit.keys.existingSecret`, or every render makes a new master key.
 
 Helm keeps the generated `audit-key` on an uninstall, on a rollback, and when `platform.audit.keys.existingSecret` names an
 existing Secret. `--cleanup-on-fail` is not covered. An upgrade that is run with that flag and fails deletes every object
@@ -71,6 +72,22 @@ goes through: an upgrade, unlike a rollback, takes up a kept Secret that it rend
 On a running install, copy the generated key into the existing Secret before `platform.audit.keys.existingSecret` names that
 Secret: the backend then reads the existing Secret alone, and under another master key none of the stored keys opens.
 
+With `platform.audit.keys.provider: aws-kms` a KMS key of yours wraps and opens every person's keys: the chart generates no
+`audit-key`, and the backend holds no master key. The keys already wrapped under `audit-key` do not open under KMS, so choose
+it on the first install. Its settings are under `platform.audit.keys.awsKms`. `keyId` names the key by its key ARN, for
+example `arn:aws:kms:eu-west-2:111122223333:key/<key id>`; an alias, an alias ARN or a bare key id fails the render, as it
+would stop the backend. The backend reaches KMS by HTTPS to a public address, or by the peer `egress` names (a VPC
+endpoint's subnets) on its port alone. Its AWS credentials come through the AWS SDK's default chain: a role by IAM roles for
+service accounts (`serviceAccountAnnotations: {eks.amazonaws.com/role-arn: <role ARN>}`, on the ServiceAccount `backend`;
+STS's public endpoint is reached by the public rule, rendered while `egress` names no peer, and STS's VPC endpoint, whose
+private addresses that rule excepts, by `credentialsEgress`, with or without a KMS peer), a role by EKS Pod Identity (an
+association for the ServiceAccount `backend`, and `credentialsEgress: {cidr: 169.254.170.23/32, port: 80}`, since the
+public rule excepts link-local addresses), or, as a last resort, long-lived keys from the Secret `credentialsSecret` names,
+under `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, handed to the backend's pod alone. The controller's Role reads every
+Secret of the namespace, `credentialsSecret` included: those keys are kept from the controller by what its pod is given,
+not by what it may read. The key, its policy, the role and the quotas: AIsolate's
+[install guide](https://github.com/reportix/aisolate/blob/main/docs/install.md#the-master-key-in-aws-kms).
+
 Each airlock pod hands its audit lines to the backend's ingest port 8085 (`POST /v1/audit/events`), and each airlock and tool
 server pod fetches its code from it at start (`GET /v1/code/<space>/<airlock>/<version>/<digest>`), each with a token the
 controller renders for that airlock version alone. Only those pods reach the port and no Ingress routes to it. The backend keeps the lines
@@ -82,7 +99,7 @@ fails closed, and an airlock runs without code only. The API host's Ingress take
 An airlock that keeps conversations (`spec.conversations.keep`) has each person's earlier questions recalled. Its pods open the
 person's conversation on the same port and append each question to it (`POST /v1/conversations/open` and
 `/v1/conversations/exchanges`) with their audit token, and the backend keeps the questions in its database, sealed under each
-person's own key (wrapped under `audit-key` like the others), within `platform.conversations`: the days a conversation may stay
+person's own key (wrapped like the others), within `platform.conversations`: the days a conversation may stay
 idle, the exchanges one keeps, the conversations a person keeps in one airlock. Before it opens one, the backend checks a
 person's token against the users' identity provider, `platform.identity`, as the pods admit it: it reaches that provider by the
 pods' peer (`platform.identity.egress`, or the chart's Keycloak) on its port alone, or by HTTPS to a public address when the
@@ -218,8 +235,16 @@ database backup do not open.
 | `platform.audit.stdout`                         | Each audit line is also printed to the airlock pod's stdout, for a SIEM's log collector; headless keeps it on regardless                                                                                                                                                                                      | `true`                                                                    |
 | `platform.audit.retentionMonths`                | Months of audit lines the backend keeps (84: seven years); its daily job drops each older month whole                                                                                                                                                                                                         | `84`                                                                      |
 | `platform.audit.existingSecret`                 | An existing Secret with the audit ingest key under the key key: no audit-ingest Secret and no checksum then; set it for a render without a cluster (Argo CD, helm template); empty: generated and kept                                                                                                        | `""`                                                                      |
+| `platform.audit.keys.provider`                  | The key service that wraps every person's keys: secret (the backend, under the master key in the audit-key Secret) or aws-kms (a KMS key of yours, awsKms.keyId; no audit-key Secret then)                                                                                                                    | `secret`                                                                  |
 | `platform.audit.keys.existingSecret`            | An existing Secret with the master key the backend wraps every person's keys under (32 random bytes, base64-encoded) under the key key: no audit-key Secret or checksum then; for a render without a cluster; empty: generated                                                                                | `""`                                                                      |
 | `platform.audit.keys.newPerMinute`              | Attempts to make a new person key one airlock may cause per minute, over all its versions; beyond them its new askers are refused with 503 "audit unavailable" until the minute passed, or, with platform.audit.failClosed false, answered with their lines dropped                                           | `60`                                                                      |
+| `platform.audit.keys.awsKms.keyId`              | The KMS key's ARN (arn:aws:kms:<region>:<account>:key/<key id>), a symmetric encryption key; required with provider aws-kms, where an alias or a bare key id is refused                                                                                                                                       | `""`                                                                      |
+| `platform.audit.keys.awsKms.region`             | The key's Region; empty: the one in its ARN                                                                                                                                                                                                                                                                   | `""`                                                                      |
+| `platform.audit.keys.awsKms.endpoint`           | A KMS endpoint in place of the Region's, for an emulator; empty: the Region's                                                                                                                                                                                                                                 | `""`                                                                      |
+| `platform.audit.keys.awsKms.egress`             | KMS as the backend's NetworkPolicy peer, e.g. a VPC endpoint's subnets: namespaceSelector and podSelector, or cidr (/8 or longer), plus port; empty: public HTTPS                                                                                                                                             | `{}`                                                                      |
+| `platform.audit.keys.awsKms.credentialsEgress`  | Where the backend's AWS credentials come from, as a second peer: 169.254.170.23/32 port 80 for EKS Pod Identity, or STS's VPC endpoint; empty: none beyond the KMS peer                                                                                                                                       | `{}`                                                                      |
+| `platform.audit.keys.awsKms.serviceAccountAnnotations` | Annotations of the backend's ServiceAccount with aws-kms, e.g. eks.amazonaws.com/role-arn for IAM roles for service accounts                                                                                                                                                                                  | `{}`                                                                      |
+| `platform.audit.keys.awsKms.credentialsSecret`  | An existing Secret with AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, for a cluster outside EKS; long-lived keys, the last resort; empty: none                                                                                                                                                                 | `""`                                                                      |
 | `platform.audit.openings.approvals`             | Approvals a request to read a person's audit text needs: 2, an approver other than its requester; 1, none; 1 or 2, or the chart refuses it                                                                                                                                                                    | `2`                                                                       |
 | `platform.audit.openings.maxDays`               | Longest period, in days, one request may name; a whole number from 1 to 2147483647, or the chart refuses it                                                                                                                                                                                                   | `31`                                                                      |
 | `platform.audit.openings.hours`                 | How long an approved opening stays open; a whole number from 1 to 2147483647, or the chart refuses it                                                                                                                                                                                                         | `8`                                                                       |

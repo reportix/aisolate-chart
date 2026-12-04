@@ -1,8 +1,9 @@
 {{- if not .Values.headless }}
 # Inside the namespace's default-deny: the ingress controller and the scraper reach the backend, the airlock and
 # tool server pods its ingest port (audit lines, conversations, the airlock's code); it reaches the DNS, its database, the
-# operators' and the users' identity providers, the trace store and Prometheus when Monitoring has them, and the API server.
-# The airlock and tool server pods keep the policies the controller renders.
+# operators' and the users' identity providers, the trace store and Prometheus when Monitoring has them, KMS and its AWS
+# credentials with the aws-kms key service, and the API server. The airlock and tool server pods keep the policies the
+# controller renders.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -74,6 +75,30 @@ spec:
       ports:
         - port: {{ required (printf "platform.%s.egress.port: required with platform.%s.queryUrl" .name .name) $peer.port }}
           protocol: TCP
+    {{- end }}
+    {{- end }}
+    {{- /* With aws-kms: KMS, by its peer (a VPC endpoint's subnets) or else public HTTPS, and the AWS credentials by theirs when
+         named. The public rule excepts link-local addresses, so EKS Pod Identity's agent needs its own peer; STS, for IAM roles
+         for service accounts, is reached at its public endpoint by a public rule (this or the identity providers' above), and
+         at its VPC endpoint, whose private addresses those rules except, by credentialsEgress, with or without a KMS peer. */}}
+    {{- if eq .Values.platform.audit.keys.provider "aws-kms" }}
+    {{- range (list (dict "name" "egress" "what" "KMS" "peer" .Values.platform.audit.keys.awsKms.egress) (dict "name" "credentialsEgress" "what" "the AWS credentials" "peer" .Values.platform.audit.keys.awsKms.credentialsEgress)) }}
+    {{- $peer := .peer | default dict }}
+    {{- if $peer }}
+    {{- if not (or $peer.cidr $peer.namespaceSelector $peer.podSelector) }}
+    {{- fail (printf "platform.audit.keys.awsKms.%s: a peer is namespaceSelector and podSelector, or cidr, plus port" .name) }}
+    {{- end }}
+    {{- $_ := include "aisolate.peer" $peer }}
+    # {{ .what }}: that peer on that port alone.
+    - to:
+{{ include "aisolate.policyPeer" $peer | indent 8 }}
+      ports:
+        - port: {{ required (printf "platform.audit.keys.awsKms.%s.port: required with its peer" .name) $peer.port }}
+          protocol: TCP
+    {{- else if eq .name "egress" }}
+    # KMS in the key's Region: HTTPS to a public address.
+    {{- include "aisolate.publicEgress" $ | nindent 4 }}
+    {{- end }}
     {{- end }}
     {{- end }}
     {{- include "aisolate.apiServerEgress" . | nindent 4 }}

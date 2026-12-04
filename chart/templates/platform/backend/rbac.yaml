@@ -7,6 +7,13 @@ kind: ServiceAccount
 metadata:
   name: backend
   namespace: {{ .Release.Namespace }}
+  {{- /* An AWS role is for KMS alone (IAM roles for service accounts read eks.amazonaws.com/role-arn here): with secret the backend gets none. */}}
+  {{- if eq .Values.platform.audit.keys.provider "aws-kms" }}
+  {{- with .Values.platform.audit.keys.awsKms.serviceAccountAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- end }}
 ---
 # What the backend writes into the data-plane namespace: the four kinds and the data sources' credential
 # Secrets; its DELETE /v1/spaces deletes them again and waits, read-only, for

@@ -215,6 +215,71 @@ own_secret platform.credentials.existingSecret credentials-key credentials-key '
 own_secret platform.audit.keys.existingSecret audit-key audit-key '^AISOLATE_AUDIT_KEY$' "1:mine/key "
 own_secret platform.keycloak.existingSecret keycloak "" '^(KC_BOOTSTRAP_ADMIN|ADMIN|DEVELOPER|AUDITOR|JANE|JOHN)_PASSWORD$' "2:mine/admin-password 1:mine/auditor-password 1:mine/developer-password 1:mine/jane-password 1:mine/john-password "
 
+echo "the key service: secret by default; aws-kms generates no master key and names none, gives the backend its KMS key (its Region and endpoint when set), reaches KMS through its peer or public HTTPS and the credentials through theirs, annotates the backend's ServiceAccount, hands static keys to the backend alone; another provider, a key id that is not a key ARN and a peer without a port are refused; headless is untouched"
+arn=arn:aws:kms:eu-west-2:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab
+kms_args=(--values "$values/full.yaml" --set platform.audit.keys.provider=aws-kms --set "platform.audit.keys.awsKms.keyId=$arn")
+kms=$(render_with "${kms_args[@]}")
+key_vars() { yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name | test("^AISOLATE_AUDIT_KEYS_(PROVIDER|AWS_KMS_.*)$")) | .name + "=" + .value' | LC_ALL=C sort | tr '\n' ' '; }
+sa_annotations() { yq -N -o json -I0 "select(.kind == \"ServiceAccount\" and .metadata.name == \"$1\") | .metadata.annotations"; }
+for doc in "$ui" "$full"; do
+  [ "$(echo "$doc" | key_vars)" = "AISOLATE_AUDIT_KEYS_PROVIDER=secret " ] || fail "the default backend does not name the secret key service alone: $(echo "$doc" | key_vars)"
+  [ "$(echo "$doc" | sa_annotations backend)" = null ] || fail "the default backend's ServiceAccount carries annotations: $(echo "$doc" | sa_annotations backend)"
+done
+echo "$kms" | yq -N 'select(.kind == "Secret" and .metadata.name == "audit-key") | .metadata.name' | grep . >/dev/null && fail "aws-kms still generates the audit-key Secret: a master key no pod reads"
+echo "$kms" | yq -N 'select(.spec.template.metadata.annotations["checksum/audit-key"] != null) | .kind + "/" + .metadata.name' | grep . && fail "with aws-kms the objects above roll on a master key there is not"
+[ "$(echo "$kms" | grep -o -w AISOLATE_AUDIT_KEY | grep -c . || true)" = 0 ] || fail "with aws-kms the render names AISOLATE_AUDIT_KEY: the backend would read a master key"
+kms_named=$(echo "$kms" | yq ea -o json -I0 '[.]' | jq -r '[.[] | select([.. | strings | select(test("\\baudit-key\\b"))] | length > 0) | .kind + "/" + .metadata.name] | join(" ")')
+[ -z "$kms_named" ] || fail "with aws-kms the objects '$kms_named' name the Secret audit-key"
+[ "$(echo "$kms" | key_vars)" = "AISOLATE_AUDIT_KEYS_AWS_KMS_KEY_ID=$arn AISOLATE_AUDIT_KEYS_PROVIDER=aws-kms " ] || fail "with aws-kms the backend does not name the provider and the key ARN alone: $(echo "$kms" | key_vars)"
+located=$(render_with "${kms_args[@]}" --set platform.audit.keys.awsKms.region=eu-west-2 --set platform.audit.keys.awsKms.endpoint=http://kms.example.com:8080)
+[ "$(echo "$located" | key_vars)" = "AISOLATE_AUDIT_KEYS_AWS_KMS_ENDPOINT=http://kms.example.com:8080 AISOLATE_AUDIT_KEYS_AWS_KMS_KEY_ID=$arn AISOLATE_AUDIT_KEYS_AWS_KMS_REGION=eu-west-2 AISOLATE_AUDIT_KEYS_PROVIDER=aws-kms " ] \
+  || fail "the backend does not take the Region and the endpoint set: $(echo "$located" | key_vars)"
+# KMS's Regional endpoint is a public address, unless a peer names the way (a VPC endpoint); EKS Pod Identity's agent is link-local,
+# which the public rule excepts, so the credentials take a rule of their own.
+[ "$(echo "$kms" | public_rule backend)" = "$public" ] || fail "with aws-kms and no peer the backend's way to KMS is not HTTPS to a public address alone: $(echo "$kms" | public_rule backend)"
+peer_rule() { yq -N -o json -I0 "select(.kind == \"NetworkPolicy\" and .metadata.name == \"backend\") | .spec.egress[] | select(.to[0].ipBlock.cidr == \"$1\") | {\"to\": .to, \"ports\": .ports}"; }
+open_rules() { yq -N 'select(.kind == "NetworkPolicy" and .metadata.name == "backend") | .spec.egress[] | select((.to // []) | any_c(.ipBlock.cidr == "0.0.0.0/0")) | .to[].ipBlock.cidr' | grep -c . || true; }
+peered=$(render_with "${kms_args[@]}" --set platform.audit.keys.awsKms.egress.cidr=10.20.0.0/16 --set platform.audit.keys.awsKms.egress.port=443 \
+  --set platform.audit.keys.awsKms.credentialsEgress.cidr=169.254.170.23/32 --set platform.audit.keys.awsKms.credentialsEgress.port=80)
+[ "$(echo "$peered" | peer_rule 10.20.0.0/16)" = '{"to":[{"ipBlock":{"cidr":"10.20.0.0/16"}}],"ports":[{"port":443,"protocol":"TCP"}]}' ] || fail "the backend does not reach KMS's peer on 443 alone: $(echo "$peered" | peer_rule 10.20.0.0/16)"
+[ "$(echo "$peered" | open_rules)" = "$(echo "$full" | open_rules)" ] || fail "with KMS's peer the backend still reaches public addresses the default render does not"
+[ "$(echo "$peered" | peer_rule 169.254.170.23/32)" = '{"to":[{"ipBlock":{"cidr":"169.254.170.23/32"}}],"ports":[{"port":80,"protocol":"TCP"}]}' ] || fail "the backend does not reach the credentials' peer on 80 alone: $(echo "$peered" | peer_rule 169.254.170.23/32)"
+[ -z "$(echo "$kms" | peer_rule 169.254.170.23/32)" ] || fail "the backend reaches a credentials peer nobody named"
+role_arn='{"eks.amazonaws.com/role-arn":"arn:aws:iam::111122223333:role/aisolate-backend"}'
+annotated=$(render_with "${kms_args[@]}" --set-json "platform.audit.keys.awsKms.serviceAccountAnnotations=$role_arn")
+[ "$(echo "$annotated" | sa_annotations backend)" = "$role_arn" ] || fail "with aws-kms the backend's ServiceAccount does not carry its annotations: $(echo "$annotated" | sa_annotations backend)"
+[ "$(echo "$annotated" | sa_annotations aisolate-controller)" = null ] || fail "the controller's ServiceAccount carries the backend's AWS role"
+[ "$(render_with --values "$values/full.yaml" --set-json "platform.audit.keys.awsKms.serviceAccountAnnotations=$role_arn" | sa_annotations backend)" = null ] || fail "with secret the backend's ServiceAccount carries an AWS role it has no use for"
+aws_keys() { yq -N 'select(.kind == "Deployment" or .kind == "Pod") | .metadata.name as $n | (.spec.template.spec // .spec) | (.containers[], .initContainers[]?) | .env[]? | select(.name | test("^AWS_")) | $n + ":" + .name + ":" + (.valueFrom.secretKeyRef.name // "literal") + "/" + (.valueFrom.secretKeyRef.key // "")' | LC_ALL=C sort | tr '\n' ' '; }
+[ -z "$(echo "$kms" | aws_keys)" ] || fail "without credentialsSecret a pod is given AWS keys: $(echo "$kms" | aws_keys)"
+static=$(render_with "${kms_args[@]}" --set platform.audit.keys.awsKms.credentialsSecret=mine)
+[ "$(echo "$static" | aws_keys)" = "backend:AWS_ACCESS_KEY_ID:mine/AWS_ACCESS_KEY_ID backend:AWS_SECRET_ACCESS_KEY:mine/AWS_SECRET_ACCESS_KEY " ] || fail "the static keys do not reach the backend alone, from the Secret: $(echo "$static" | aws_keys)"
+static_named=$(echo "$static" | yq ea -o json -I0 '[.]' | jq -r '[.[] | select([.. | strings | select(test("\\bmine\\b"))] | length > 0) | .kind + "/" + .metadata.name] | join(" ")')
+[ "$static_named" = "Deployment/backend" ] || fail "the objects that name the static keys' Secret are '$static_named', expected the backend's Deployment alone"
+refused() { # what the message must name, then the render's arguments
+  local expect=$1 err; shift
+  err=$(render_with "$@" 2>&1 >/dev/null) && fail "the chart rendered $*"
+  case "$err" in *"$expect"*) ;; *) fail "$* was refused, but not naming $expect: $err" ;; esac
+}
+# The schema admits any string here: the template's message is the refusal, with the schema and without it.
+for skip in "" --skip-schema-validation; do
+  refused "platform.audit.keys.provider must be secret or aws-kms" --values "$values/full.yaml" --set platform.audit.keys.provider=hsm $skip
+done
+refused platform.audit.keys.awsKms.keyId --values "$values/full.yaml" --set platform.audit.keys.provider=aws-kms
+# The backend refuses these at start, and Recreate stops the running one first. A key id is no secret, but a mistaken value
+# may be anything: the message names the form, never the value.
+for bad in alias/aisolate arn:aws:kms:eu-west-2:111122223333:alias/aisolate 1234abcd-12ab-34cd-56ef-1234567890ab; do
+  refused platform.audit.keys.awsKms.keyId --values "$values/full.yaml" --set platform.audit.keys.provider=aws-kms --set "platform.audit.keys.awsKms.keyId=$bad"
+  render_with --values "$values/full.yaml" --set platform.audit.keys.provider=aws-kms --set "platform.audit.keys.awsKms.keyId=$bad" 2>&1 | grep -F -- "$bad" && fail "the refusal of a key id shows the value"
+done
+refused platform.audit.keys.awsKms.egress.port "${kms_args[@]}" --set platform.audit.keys.awsKms.egress.cidr=10.20.0.0/16
+refused platform.audit.keys.awsKms.credentialsEgress.port "${kms_args[@]}" --set platform.audit.keys.awsKms.credentialsEgress.cidr=169.254.170.23/32
+refused platform.audit.keys.awsKms.egress "${kms_args[@]}" --set platform.audit.keys.awsKms.egress.port=443
+headless_kms=$(render_with --values "$values/headless.yaml" --set platform.audit.keys.provider=aws-kms --set "platform.audit.keys.awsKms.keyId=$arn" \
+  --set platform.audit.keys.awsKms.egress.cidr=10.20.0.0/16 --set platform.audit.keys.awsKms.egress.port=443 \
+  --set platform.audit.keys.awsKms.credentialsSecret=mine --set-json "platform.audit.keys.awsKms.serviceAccountAnnotations=$role_arn")
+[ "$headless_kms" = "$prod" ] || fail "aws-kms changes the headless render, which has no backend: $(diff <(echo "$prod") <(echo "$headless_kms") | head -20)"
+
 echo "the backend validates the operators' issuer when it has one, else the users'; its keys follow the issuer; the chart's Keycloak is the default, a named provider wins"
 issuer() { echo "$1" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "AISOLATE_ISSUER_URI") | .value'; }
 jwks() { echo "$1" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI") | .value'; }

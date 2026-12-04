@@ -47,7 +47,7 @@ platform:
       ## @param platform.controller.image.repository Controller image repository
       repository: aisolate/controller
       ## @param platform.controller.image.tag Controller image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.39-1cff2e637e"
+      tag: "0.1.40-30af318d44"
       ## @param platform.controller.image.digest Controller image digest (sha256:…), optional; wins over the tag
       digest: ""
       ## @param platform.controller.image.pullPolicy Controller image pull policy
@@ -65,7 +65,7 @@ platform:
       ## @param platform.airlock.image.repository Airlock image repository: the core of every airlock pod the controller renders
       repository: aisolate/airlock
       ## @param platform.airlock.image.tag Airlock image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.39-1cff2e637e"
+      tag: "0.1.40-30af318d44"
       ## @param platform.airlock.image.digest Airlock image digest (sha256:…), optional; wins over the tag
       digest: ""
       ## @param platform.airlock.image.pullPolicy Pull policy of every pod the controller renders, airlock and tool server alike
@@ -96,7 +96,7 @@ platform:
       ## @param platform.toolServer.image.repository Tool server image repository: one pod per airlock, rendered by the controller
       repository: aisolate/tool-server
       ## @param platform.toolServer.image.tag Tool server image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.39-1cff2e637e"
+      tag: "0.1.40-30af318d44"
       ## @param platform.toolServer.image.digest Tool server image digest (sha256:…), optional; wins over the tag
       digest: ""
     ## @param platform.toolServer.resources [object] Requests and limits of every MCP server (cpu, memory, ephemeral-storage, which holds the fetched code in /tmp, at most 2Gi)
@@ -121,7 +121,7 @@ platform:
       ## @param platform.airlockPython.image.repository Python airlock image repository: the airlock pod of an airlock with Python code
       repository: aisolate/airlock-python
       ## @param platform.airlockPython.image.tag Python airlock image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.39-1cff2e637e"
+      tag: "0.1.40-30af318d44"
       ## @param platform.airlockPython.image.digest Python airlock image digest (sha256:…), optional; wins over the tag
       digest: ""
   
@@ -132,7 +132,7 @@ platform:
       ## @param platform.toolServerPython.image.repository Python tool server image repository: the MCP server of an airlock with Python code
       repository: aisolate/tool-server-python
       ## @param platform.toolServerPython.image.tag Python tool server image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.39-1cff2e637e"
+      tag: "0.1.40-30af318d44"
       ## @param platform.toolServerPython.image.digest Python tool server image digest (sha256:…), optional; wins over the tag
       digest: ""
   
@@ -233,6 +233,7 @@ platform:
     
     
     
+    
     ## @param platform.egress.hosts [object] The hosts of every LLM and data source, each with its NetworkPolicy peer (cidr /8 or longer, or namespaceSelector and podSelector, plus port): an airlock resolving an unmapped host is Invalid, a global entry with one is left out of every catalog; a host on platform.egress.proxy.domains needs no entry
     hosts: {
       }
@@ -296,10 +297,31 @@ platform:
     ## @param platform.audit.existingSecret An existing Secret with the audit ingest key under the key key: no audit-ingest Secret and no checksum then; set it for a render without a cluster (Argo CD, helm template); empty: generated and kept
     existingSecret: ""
     keys:
+      ## @param platform.audit.keys.provider The key service that wraps every person's keys: secret (the backend, under the master key in the audit-key Secret) or aws-kms (a KMS key of yours, awsKms.keyId; no audit-key Secret then)
+      provider: secret
       ## @param platform.audit.keys.existingSecret An existing Secret with the master key the backend wraps every person's keys under (32 random bytes, base64-encoded) under the key key: no audit-key Secret or checksum then; for a render without a cluster; empty: generated
       existingSecret: ""
       ## @param platform.audit.keys.newPerMinute Attempts to make a new person key one airlock may cause per minute, over all its versions; beyond them its new askers are refused with 503 "audit unavailable" until the minute passed, or, with platform.audit.failClosed false, answered with their lines dropped
       newPerMinute: 60
+      # Read with provider aws-kms alone: the backend then holds no master key, and asks KMS to wrap and open every person's keys.
+      awsKms:
+        ## @param platform.audit.keys.awsKms.keyId The KMS key's ARN (arn:aws:kms:<region>:<account>:key/<key id>), a symmetric encryption key; required with provider aws-kms, where an alias or a bare key id is refused
+        keyId: ""
+        ## @param platform.audit.keys.awsKms.region The key's Region; empty: the one in its ARN
+        region: ""
+        ## @param platform.audit.keys.awsKms.endpoint A KMS endpoint in place of the Region's, for an emulator; empty: the Region's
+        endpoint: ""
+        ## @param platform.audit.keys.awsKms.egress [object] KMS as the backend's NetworkPolicy peer, e.g. a VPC endpoint's subnets: namespaceSelector and podSelector, or cidr (/8 or longer), plus port; empty: public HTTPS
+        egress: {
+          }
+        ## @param platform.audit.keys.awsKms.credentialsEgress [object] Where the backend's AWS credentials come from, as a second peer: 169.254.170.23/32 port 80 for EKS Pod Identity, or STS's VPC endpoint; empty: none beyond the KMS peer
+        credentialsEgress: {
+          }
+        ## @param platform.audit.keys.awsKms.serviceAccountAnnotations [object] Annotations of the backend's ServiceAccount with aws-kms, e.g. eks.amazonaws.com/role-arn for IAM roles for service accounts
+        serviceAccountAnnotations: {
+          }
+        ## @param platform.audit.keys.awsKms.credentialsSecret An existing Secret with AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, for a cluster outside EKS; long-lived keys, the last resort; empty: none
+        credentialsSecret: ""
     openings:
       ## @param platform.audit.openings.approvals Approvals a request to read a person's audit text needs: 2, an approver other than its requester; 1, none; 1 or 2, or the chart refuses it
       approvals: 2
@@ -395,7 +417,7 @@ platform:
       ## @param platform.keycloak.image.repository Keycloak image repository: AIsolate's build of the stock Keycloak with its login themes; it imports the chart's two realms at its first start
       repository: aisolate/keycloak
       ## @param platform.keycloak.image.tag Keycloak image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.39-1cff2e637e"
+      tag: "0.1.40-30af318d44"
       ## @param platform.keycloak.image.digest Keycloak image digest (sha256:…), optional; wins over the tag
       digest: ""
       ## @param platform.keycloak.image.pullPolicy Keycloak image pull policy
@@ -433,7 +455,7 @@ platform:
       ## @param platform.backend.image.repository Backend image repository
       repository: aisolate/backend
       ## @param platform.backend.image.tag Backend image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
-      tag: "0.1.39-1cff2e637e"
+      tag: "0.1.40-30af318d44"
       ## @param platform.backend.image.digest Backend image digest (sha256:…), optional; wins over the tag
       digest: ""
       ## @param platform.backend.image.pullPolicy Backend image pull policy
