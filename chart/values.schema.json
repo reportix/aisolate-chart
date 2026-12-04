@@ -673,6 +673,11 @@
                             "type": "number",
                             "description": "Conversations kept per person per airlock: a new one beyond them removes the one idle the longest; a whole number from 1 to 2147483647, or the chart refuses it",
                             "default": 500
+                        },
+                        "maxAnswerBytes": {
+                            "type": "number",
+                            "description": "The largest answer document kept: a larger one is not kept, its question is; a whole number from 1 to 16777216, or the chart refuses it",
+                            "default": 262144
                         }
                     }
                 },

@@ -371,10 +371,10 @@ echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography 
 err=$(render_with --values "$values/headless.yaml" --set-string platform.llms.bedrock.crossRegion=Any 2>&1 >/dev/null) && fail "the chart rendered platform.llms.bedrock.crossRegion=Any"
 echo "$err" | grep -q "platform.llms.bedrock.crossRegion must be any, geography or none" || fail "the render failed, but not on the Bedrock cross-region setting: $err"
 
-echo "conversations: the backend carries the four bounds at the values' defaults and the users' identity provider the pods are given, also beside an operators' provider of its own; the controller's settings name the backend's conversation endpoint on the ingest port with the UI alone"
+echo "conversations: the backend carries the five bounds at the values' defaults and the users' identity provider the pods are given, also beside an operators' provider of its own; the controller's settings name the backend's conversation endpoint on the ingest port with the UI alone"
 backend_var() { yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name == "'"$1"'") | .value'; }
 bounds=$(echo "$ui" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name | test("^AISOLATE_CONVERSATIONS_")) | .name + "=" + .value' | sort | tr '\n' ' ')
-[ "$bounds" = "AISOLATE_CONVERSATIONS_MAX_EXCHANGES=200 AISOLATE_CONVERSATIONS_MAX_PER_PERSON=500 AISOLATE_CONVERSATIONS_MAX_RETENTION_DAYS=90 AISOLATE_CONVERSATIONS_RETENTION_DAYS=30 " ] || fail "the backend does not carry the four conversation bounds at their defaults: $bounds"
+[ "$bounds" = "AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES=262144 AISOLATE_CONVERSATIONS_MAX_EXCHANGES=200 AISOLATE_CONVERSATIONS_MAX_PER_PERSON=500 AISOLATE_CONVERSATIONS_MAX_RETENTION_DAYS=90 AISOLATE_CONVERSATIONS_RETENTION_DAYS=30 " ] || fail "the backend does not carry the five conversation bounds at their defaults: $bounds"
 # A person's token is the users' identity provider's: the backend checks it against the issuer and the keys the pods admit it
 # by, never the operators'. ui and named give the operators an issuer of their own.
 users_keys=$(render_with "${ui_args[@]}" --set platform.identity.jwkSetUri=$users_jwks)
@@ -444,6 +444,16 @@ for key in $whole; do
   err=$(render_with "${ui_args[@]}" --set platform.$key=0 2>&1 >/dev/null) && fail "the chart rendered platform.$key=0 given by --set"
   echo "$err" | grep -q "platform.$key must be a whole number from 1 to 2147483647" || fail "the render failed, but not on platform.$key: $err"
   [ "$(render_with "${ui_args[@]}" --set platform.$key=5 | backend_var "$var")" = 5 ] || fail "platform.$key=5 given by --set does not render as $var=5"
+done
+
+echo "conversations.maxAnswerBytes: the backend carries it at the value's default and at one set; 0 and 16777217 are refused, 16777216 renders whole"
+[ "$(echo "$ui" | backend_var AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES)" = 262144 ] || fail "the backend does not carry AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES=262144 by default"
+[ "$(render_with "${ui_args[@]}" --set platform.conversations.maxAnswerBytes=5 | backend_var AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES)" = 5 ] || fail "platform.conversations.maxAnswerBytes=5 does not render as AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES=5"
+[ "$(render_with "${ui_args[@]}" --set platform.conversations.maxAnswerBytes=16777216 | backend_var AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES)" = 16777216 ] || fail "platform.conversations.maxAnswerBytes=16777216 does not render whole"
+for bad in 0 -1 2.5 16777217 1e20; do
+  printf 'platform:\n  conversations:\n    maxAnswerBytes: %s\n' "$bad" > "$TMPDIR_INV/answer.yaml"
+  err=$(render_with "${ui_args[@]}" --values "$TMPDIR_INV/answer.yaml" 2>&1 >/dev/null) && fail "the chart rendered platform.conversations.maxAnswerBytes=$bad"
+  echo "$err" | grep -q "platform.conversations.maxAnswerBytes must be a whole number from 1 to 16777216" || fail "the render failed, but not on platform.conversations.maxAnswerBytes=$bad: $err"
 done
 
 echo "render checks passed"

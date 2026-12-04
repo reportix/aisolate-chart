@@ -764,6 +764,8 @@ spec:
               value: "200"
             - name: AISOLATE_CONVERSATIONS_MAX_PER_PERSON
               value: "500"
+            - name: AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES
+              value: "262144"
             - name: AISOLATE_BUILDER_MAX_DRAFTS
               value: "3"
             - name: AISOLATE_BUILDER_MAX_PUBLISHED

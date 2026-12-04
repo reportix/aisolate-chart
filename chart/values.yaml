@@ -344,6 +344,8 @@ platform:
     maxExchanges: 200
     ## @param platform.conversations.maxPerPerson Conversations kept per person per airlock: a new one beyond them removes the one idle the longest; a whole number from 1 to 2147483647, or the chart refuses it
     maxPerPerson: 500
+    ## @param platform.conversations.maxAnswerBytes The largest answer document kept: a larger one is not kept, its question is; a whole number from 1 to 16777216, or the chart refuses it
+    maxAnswerBytes: 262144
   
   builder:
     ## @param platform.builder.maxDrafts The running drafts one builder may have in one space, those awaiting approval included; a whole number from 1 to 2147483647, or the chart refuses it
