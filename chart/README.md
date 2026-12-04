@@ -97,14 +97,17 @@ fails closed, and an airlock runs without code only. The API host's Ingress take
 [audit documentation](https://github.com/reportix/aisolate/blob/main/docs/audit.md).
 
 An airlock that keeps conversations (`spec.conversations.keep`) has each person's earlier questions recalled. Its pods open the
-person's conversation on the same port and append each question to it (`POST /v1/conversations/open` and
-`/v1/conversations/exchanges`) with their audit token, and the backend keeps the questions and their answers in its database, sealed under each
-person's own key (wrapped like the others), within `platform.conversations`: the days a conversation may stay
-idle, the exchanges one keeps, the conversations a person keeps in one airlock, the largest answer document it keeps. Before it opens one, the backend checks a
-person's token against the users' identity provider, `platform.identity`, as the pods admit it: it reaches that provider by the
-pods' peer (`platform.identity.egress`, or the chart's Keycloak) on its port alone, or by HTTPS to a public address when the
-provider has no peer. The controller gives every airlock pod that endpoint, so the upgrade that brings it restarts each version's
-airlock pods once. A headless install has no backend: a pod keeps its conversations in its own memory, which a restart empties.
+person's conversation on the same port and append each question and its answer to it (`POST /v1/conversations/open` and
+`/v1/conversations/exchanges`) with their audit token, and ask there for a person's history on their behalf with the audit
+token and the person's token (`GET` and `DELETE /v1/conversations/<space>/<airlock>[/<id>]`). The backend keeps the questions
+and their answers in its database, sealed under each person's own key (wrapped like the others), within
+`platform.conversations`: the days a conversation may stay idle, the exchanges one keeps, the conversations a person keeps in
+one airlock, the largest answer document it keeps. Before it opens one, and before it serves a person's history, the backend
+checks the person's token against the users' identity provider, `platform.identity`, as the pods admit it: it reaches that
+provider by the pods' peer (`platform.identity.egress`, or the chart's Keycloak) on its port alone, or by HTTPS to a public
+address when the provider has no peer. The controller gives every airlock pod that endpoint, so the upgrade that brings it
+restarts each version's airlock pods once. A headless install has no backend: a pod keeps the questions alone in its own
+memory, which a restart empties, and serves no history.
 
 ## Observability
 
