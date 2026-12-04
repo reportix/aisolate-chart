@@ -300,6 +300,18 @@ platform:
       ## @param platform.audit.keys.newPerMinute Attempts to make a new person key one airlock may cause per minute, over all its versions; beyond them its new askers are refused with 503 "audit unavailable" until the minute passed, or, with platform.audit.failClosed false, answered with their lines dropped
       newPerMinute: 60
   
+  # An airlock that keeps conversations has each person's earlier questions recalled; the backend (headless=false) keeps
+  # them sealed per person, within these bounds. Headless has no backend: a pod keeps them in its memory, until it restarts.
+  conversations:
+    ## @param platform.conversations.retentionDays The default for an airlock that names none: the days a conversation may stay idle before it is removed; a whole number from 1 to 2147483647, or the chart refuses it
+    retentionDays: 30
+    ## @param platform.conversations.maxRetentionDays The cap on any airlock's retention, and on the default above; a whole number from 1 to 2147483647, or the chart refuses it
+    maxRetentionDays: 90
+    ## @param platform.conversations.maxExchanges Exchanges kept per conversation: an append beyond them removes the oldest; a whole number from 1 to 2147483647, or the chart refuses it
+    maxExchanges: 200
+    ## @param platform.conversations.maxPerPerson Conversations kept per person per airlock: a new one beyond them removes the one idle the longest; a whole number from 1 to 2147483647, or the chart refuses it
+    maxPerPerson: 500
+  
   builder:
     ## @param platform.builder.maxDrafts The running drafts one builder may have in one space, those awaiting approval included; a whole number from 1 to 2147483647, or the chart refuses it
     maxDrafts: 3

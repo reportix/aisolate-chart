@@ -1,8 +1,8 @@
 {{- if not .Values.headless }}
 # Inside the namespace's default-deny: the ingress controller and the scraper reach the backend, the airlock and
-# tool server pods its ingest port (audit lines, the airlock's code); it reaches the DNS, its database, the identity provider, the
-# trace store and Prometheus when Monitoring has them, and the API server. The airlock and tool server pods keep the
-# policies the controller renders.
+# tool server pods its ingest port (audit lines, conversations, the airlock's code); it reaches the DNS, its database, the
+# operators' and the users' identity providers, the trace store and Prometheus when Monitoring has them, and the API server.
+# The airlock and tool server pods keep the policies the controller renders.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -38,7 +38,16 @@ spec:
         - port: 5432
           protocol: TCP
     {{- with .Values.platform.identity.operators.egress }}{{ $_ := required "platform.identity.operators.egress.port is required" .port }}{{ $_ := include "aisolate.peer" . }}{{ end }}
-    {{- with include "aisolate.identity.operators.egress" . | fromYaml }}
+    {{- /* The identity providers, each by its peer on its port alone: the operators', whose tokens the API takes, and the
+           users', by the peer the pods reach it by, whose keys check a person's token when a pod opens a conversation. One
+           provider for both is one rule. Compared as parsed, so a peer the values name and the same peer the chart defaults
+           to are one. */}}
+    {{- $operators := include "aisolate.identity.operators.egress" . | fromYaml }}
+    {{- $users := include "aisolate.identity.egress" . | fromYaml }}
+    {{- $providers := list $operators }}
+    {{- if ne (toYaml $users) (toYaml $operators) }}{{ $providers = append $providers $users }}{{ end }}
+    {{- range $providers }}
+    {{- with . }}
     - to:
 {{ include "aisolate.policyPeer" . | indent 8 }}
       {{- with .port }}
@@ -46,8 +55,10 @@ spec:
         - port: {{ . }}
           protocol: TCP
       {{- end }}
-    {{- else }}
-    # The identity provider outside the cluster: HTTPS to a public address.
+    {{- end }}
+    {{- end }}
+    {{- if not (and $operators $users) }}
+    # An identity provider outside the cluster, the operators' or the users': HTTPS to a public address, once for both.
     {{- include "aisolate.publicEgress" . | nindent 4 }}
     {{- end }}
     {{- /* Monitoring's stores, when named: the trace store's query API and Prometheus's HTTP API, each on its peer's port alone. */}}
