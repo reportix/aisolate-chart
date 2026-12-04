@@ -79,7 +79,8 @@ spec:
     {{- end }}
     {{- /* With aws-kms: KMS, by its peer (a VPC endpoint's subnets) or else public HTTPS, and the AWS credentials by theirs when
          named. The public rule excepts link-local addresses, so EKS Pod Identity's agent needs its own peer; STS, for IAM roles
-         for service accounts, is reached by the public rule, or by a peer of its own once KMS has one. */}}
+         for service accounts, is reached at its public endpoint by a public rule (this or the identity providers' above), and
+         at its VPC endpoint, whose private addresses those rules except, by credentialsEgress, with or without a KMS peer. */}}
     {{- if eq .Values.platform.audit.keys.provider "aws-kms" }}
     {{- range (list (dict "name" "egress" "what" "KMS" "peer" .Values.platform.audit.keys.awsKms.egress) (dict "name" "credentialsEgress" "what" "the AWS credentials" "peer" .Values.platform.audit.keys.awsKms.credentialsEgress)) }}
     {{- $peer := .peer | default dict }}
