@@ -391,3 +391,17 @@ tolerations:
   {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end -}}
+
+{{/* A gateway's limit, platform.gateway.*: a whole number from min to 2147483647, printed as an integer. The controller
+     (its settings) and the backend (AISOLATE_GATEWAY_*) both bind it into a long; the controller does not start below 1,
+     and the backend checks no bound at all, so the render is where a value out of range is said. The ceiling is the
+     largest int: a gateway pod reads a request body, and a plain answer, into one Java array, whose length is an int, so
+     a larger value could not be kept as written. A values file gives a float64, checked whole before it is printed
+     (1e+06 would not bind). Used by the controller's settings and the backend's Deployment alike, so it lives here. Called
+     with a dict of name, value and min. */}}
+{{- define "aisolate.gatewayLimit" -}}
+{{- $v := .value }}
+{{- $inRange := and (has (kindOf $v) (list "int64" "float64")) (ge (float64 $v) (float64 .min)) (le (float64 $v) 2147483647.0) }}
+{{- if not (and $inRange (eq (floor (float64 $v)) (float64 $v))) }}{{ fail (printf "%s must be a whole number from %d to 2147483647" .name (int64 .min)) }}{{ end -}}
+{{ $v | int64 }}
+{{- end }}

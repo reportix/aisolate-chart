@@ -365,7 +365,7 @@ platform:
     maxRequestBytes: 1048576
     ## @param platform.gateway.maxAnswerBytes The largest answer a model gateway relays, in bytes; a whole number from 1 to 2147483647, or the chart refuses it; the backend's largest audit line follows it
     maxAnswerBytes: 1048576
-    ## @param platform.gateway.auditBufferBytes The bound of a gateway pod's buffer of audit lines the backend has not taken, in bytes; its emptyDir holds half as much again, which counts toward the pod's ephemeral-storage limit. A whole number from 1048576 to 2147483647, or the chart refuses it
+    ## @param platform.gateway.auditBufferBytes The bound of a gateway pod's buffer of audit lines the backend has not taken, in bytes; its emptyDir holds the buffer and, beyond it, half as much again or eight of the backend's largest audit lines, whichever is more, which counts toward the pod's ephemeral-storage limit. A whole number from 1048576 to 2147483647, or the chart refuses it
     auditBufferBytes: 268435456
 
   credentials:

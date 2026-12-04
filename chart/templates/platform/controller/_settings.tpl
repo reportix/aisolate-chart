@@ -1,15 +1,6 @@
 {{/* What the chart decided at install time and no document carries: the controller renders with it. The file
      /etc/aisolate/settings.yaml, carried by the controller's pod template (aisolate.dev/settings), never a ConfigMap:
      nobody who may write ConfigMaps rewrites it. */}}
-{{/* A whole number from min to 2147483647, printed as an integer: the controller and the backend bind it into a long or an int
-     and do not start below the bound, so a render says so first. A values file gives a float64, checked whole before it is
-     printed (1e+06 would not bind). Called with a dict of name, value and min. */}}
-{{- define "aisolate.gatewayLimit" -}}
-{{- $v := .value }}
-{{- $inRange := and (has (kindOf $v) (list "int64" "float64")) (ge (float64 $v) (float64 .min)) (le (float64 $v) 2147483647.0) }}
-{{- if not (and $inRange (eq (floor (float64 $v)) (float64 $v))) }}{{ fail (printf "%s must be a whole number from %d to 2147483647" .name (int64 .min)) }}{{ end -}}
-{{ $v | int64 }}
-{{- end }}
 {{- define "aisolate.controllerSettings" -}}
 {{- /* Every peer the pods reach names its port; ingressFrom reaches the pods' own. */ -}}
 {{- with .Values.platform.identity.egress }}{{ $_ := required "platform.identity.egress.port is required" .port }}{{ end -}}
