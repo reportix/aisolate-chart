@@ -14,7 +14,11 @@
       },
       {
         "name": "aisolate-auditor",
-        "description": "AIsolate UI: reads the audit trail and nothing else"
+        "description": "AIsolate UI: reads the audit trail and requests to read a person's audit text"
+      },
+      {
+        "name": "aisolate-audit-approver",
+        "description": "AIsolate UI: decides requests to read a person's audit text; reads no audit line"
       }
     ]
   },
@@ -184,6 +188,24 @@
       ],
       "realmRoles": [
         "aisolate-auditor"
+      ]
+    },
+    {
+      "username": "approver",
+      "email": "approver@example.com",
+      "firstName": "Approver",
+      "lastName": "Doe",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${APPROVER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "aisolate-audit-approver"
       ]
     }
   ]

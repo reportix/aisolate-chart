@@ -1,6 +1,6 @@
 {{- if not .Values.headless }}
 {{- /* The backend refuses a limit or a bound below 1, above 2147483647 (a Java int) or not a whole number, and Recreate stops the running one first: refuse it here. */ -}}
-{{- range $k, $v := dict "builder.maxDrafts" .Values.platform.builder.maxDrafts "builder.maxPublished" .Values.platform.builder.maxPublished "builder.idleDays" .Values.platform.builder.idleDays "builder.maxPromptChars" .Values.platform.builder.maxPromptChars "conversations.retentionDays" .Values.platform.conversations.retentionDays "conversations.maxRetentionDays" .Values.platform.conversations.maxRetentionDays "conversations.maxExchanges" .Values.platform.conversations.maxExchanges "conversations.maxPerPerson" .Values.platform.conversations.maxPerPerson }}
+{{- range $k, $v := dict "builder.maxDrafts" .Values.platform.builder.maxDrafts "builder.maxPublished" .Values.platform.builder.maxPublished "builder.idleDays" .Values.platform.builder.idleDays "builder.maxPromptChars" .Values.platform.builder.maxPromptChars "conversations.retentionDays" .Values.platform.conversations.retentionDays "conversations.maxRetentionDays" .Values.platform.conversations.maxRetentionDays "conversations.maxExchanges" .Values.platform.conversations.maxExchanges "conversations.maxPerPerson" .Values.platform.conversations.maxPerPerson "audit.openings.maxDays" .Values.platform.audit.openings.maxDays "audit.openings.hours" .Values.platform.audit.openings.hours }}
 {{- $v := float64 $v }}
 {{- if or (lt $v 1.0) (gt $v 2147483647.0) (ne $v (floor $v)) }}{{ fail (printf "platform.%s must be a whole number from 1 to 2147483647" $k) }}{{ end }}
 {{- end }}
@@ -15,6 +15,9 @@
 {{- fail "platform.audit.keys.awsKms.keyId must be a key ARN, arn:<partition>:kms:<region>:<account>:key/<key id>, and not an alias, an alias ARN or a bare key id (the value it holds is not shown)" }}
 {{- end }}
 {{- end }}
+{{- /* The backend counts the lapse back from now in the database, and refuses one above a hundred years: further back the instant falls before the earliest PostgreSQL holds. */ -}}
+{{- $lapse := float64 .Values.platform.audit.openings.lapseDays }}
+{{- if or (lt $lapse 1.0) (gt $lapse 36500.0) (ne $lapse (floor $lapse)) }}{{ fail "platform.audit.openings.lapseDays must be a whole number from 1 to 36500" }}{{ end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -134,6 +137,17 @@ spec:
             {{- if not (and $inRange (eq (floor (float64 $newKeys)) (float64 $newKeys))) }}{{ fail "platform.audit.keys.newPerMinute must be a whole number from 1 to 2147483647" }}{{ end }}
             - name: AISOLATE_AUDIT_KEYS_NEW_PER_MINUTE
               value: {{ $newKeys | int64 | quote }}
+            {{- /* The backend refuses to start with approvals other than 1 or 2: a render should say so first. A values file gives a float64, so check it whole before printing it as an integer. The other three are checked with the bounds at the top, the lapse below them. */}}
+            {{- $approvals := .Values.platform.audit.openings.approvals }}
+            {{- if not (and (has (kindOf $approvals) (list "int64" "float64")) (or (eq (float64 $approvals) 1.0) (eq (float64 $approvals) 2.0))) }}{{ fail "platform.audit.openings.approvals must be 1 or 2" }}{{ end }}
+            - name: AISOLATE_AUDIT_OPENINGS_APPROVALS
+              value: {{ $approvals | int64 | quote }}
+            - name: AISOLATE_AUDIT_OPENINGS_MAX_DAYS
+              value: {{ .Values.platform.audit.openings.maxDays | int64 | quote }}
+            - name: AISOLATE_AUDIT_OPENINGS_HOURS
+              value: {{ .Values.platform.audit.openings.hours | int64 | quote }}
+            - name: AISOLATE_AUDIT_OPENINGS_LAPSE_DAYS
+              value: {{ .Values.platform.audit.openings.lapseDays | int64 | quote }}
             - name: AISOLATE_AUDIT_INGEST_PORT
               value: "8085"
             - name: AISOLATE_AUDIT_RETENTION_MONTHS

@@ -70,7 +70,7 @@ spec:
                   key: admin-password
             {{- if .Values.platform.keycloak.demoUsers }}
             {{- /* The demo cast's passwords, one key each, filled into the realms' ${<USER>_PASSWORD} at import. */}}
-            {{- range $user := list "admin" "developer" "auditor" "jane" "john" }}
+            {{- range $user := list "admin" "developer" "auditor" "approver" "jane" "john" }}
             - name: {{ upper $user }}_PASSWORD
               valueFrom:
                 secretKeyRef:
