@@ -548,6 +548,11 @@
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
+                        "text": {
+                            "type": "string",
+                            "description": "sealed: each audit line's questions, answers and tool arguments are sealed under their person's key, and only an approved opening reads them; clear: a development install keeping that text in clear, which the admin, the auditors and each space's developers read, and the AIsolate UI says so on every page. Install-wide: no space, airlock or version changes it. Headless lines are clear whatever it says (no backend, no key directory). Anything but sealed or clear is refused",
+                            "default": "sealed"
+                        },
                         "failClosed": {
                             "type": "boolean",
                             "description": "An airlock pod refuses with 503 \"audit unavailable\" every question while its buffer of lines the backend has not taken is full, and an asker whose key it cannot have; false: it answers, a line that does not fit is lost from the trail (stdout keeps it, sealed) and one without a key is written nowhere",

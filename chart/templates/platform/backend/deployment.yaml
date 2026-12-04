@@ -151,6 +151,8 @@ spec:
               value: {{ .Values.platform.audit.openings.hours | int64 | quote }}
             - name: AISOLATE_AUDIT_OPENINGS_LAPSE_DAYS
               value: {{ .Values.platform.audit.openings.lapseDays | int64 | quote }}
+            - name: AISOLATE_AUDIT_TEXT
+              value: {{ .Values.platform.audit.text | quote }}
             - name: AISOLATE_AUDIT_INGEST_PORT
               value: "8085"
             - name: AISOLATE_AUDIT_RETENTION_MONTHS

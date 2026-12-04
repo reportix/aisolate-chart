@@ -13,6 +13,10 @@ Chat            {{ include "aisolate.scheme" . }}://{{ .Values.platform.chat.hos
 {{- if .Values.platform.keycloak.enabled }}
 Keycloak        {{ include "aisolate.scheme" . }}://{{ .Values.platform.keycloak.host }}   realms {{ .Values.platform.keycloak.realms.operators.name }} (operators) and {{ .Values.platform.keycloak.realms.users.name }} (users); admin's password: kubectl get secret {{ .Values.platform.keycloak.existingSecret | default "keycloak" }} -n {{ .Release.Namespace }} -o jsonpath='{.data.admin-password}' | base64 -d
 {{- end }}
+{{- if eq .Values.platform.audit.text "clear" }}
+
+WARNING: This install does not seal audit text. Every question, answer and tool argument is kept in clear, and the admin, the auditors and each space's developers read it. Use it for development only.
+{{- end }}
 Status: kubectl get spaces,airlocks,airlockversions -n {{ .Release.Namespace }}
 {{- if not .Values.platform.egress.apiServer.cidr }}
 
