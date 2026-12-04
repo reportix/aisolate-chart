@@ -300,6 +300,15 @@ platform:
       existingSecret: ""
       ## @param platform.audit.keys.newPerMinute Attempts to make a new person key one airlock may cause per minute, over all its versions; beyond them its new askers are refused with 503 "audit unavailable" until the minute passed, or, with platform.audit.failClosed false, answered with their lines dropped
       newPerMinute: 60
+    openings:
+      ## @param platform.audit.openings.approvals Approvals a request to read a person's audit text needs: 2, an approver other than its requester; 1, none
+      approvals: 2
+      ## @param platform.audit.openings.maxDays Longest period, in days, one request may name
+      maxDays: 31
+      ## @param platform.audit.openings.hours How long an approved opening stays open
+      hours: 8
+      ## @param platform.audit.openings.lapseDays Days after which an undecided request lapses
+      lapseDays: 7
   
   # An airlock that keeps conversations has each person's earlier questions recalled; the backend (headless=false) keeps
   # them sealed per person, within these bounds. Headless has no backend: a pod keeps them in its memory, until it restarts.
@@ -393,7 +402,7 @@ platform:
       pullPolicy: IfNotPresent
     realms:
       operators:
-        ## @param platform.keycloak.realms.operators.name The operators' realm: the AIsolate UI (client aisolate-ui) and the CLI (aisolate-cli) sign in there; its realm roles aisolate-admin and aisolate-auditor
+        ## @param platform.keycloak.realms.operators.name The operators' realm: the AIsolate UI (client aisolate-ui) and the CLI (aisolate-cli) sign in there; its realm roles aisolate-admin, aisolate-auditor and aisolate-audit-approver
         name: aisolate
         ## @param platform.keycloak.realms.operators.loginTheme The realm's login theme, one the image carries (aisolate-ui in the themed image); empty: Keycloak's own. Imported with the realm: change it later in the admin console or recreate the claim
         loginTheme: ""
@@ -402,9 +411,9 @@ platform:
         name: acme
         ## @param platform.keycloak.realms.users.loginTheme The realm's login theme, one the image carries (aisolate in the themed image); empty: Keycloak's own; imported with the realm like the operators'
         loginTheme: ""
-    ## @param platform.keycloak.demoUsers Create the demo cast at the first start (operators realm: admin, developer, auditor; users realm: jane the CEO, john the employee, auditor, with those realm roles), each with their password from the Secret
+    ## @param platform.keycloak.demoUsers Create the demo cast at the first start (operators realm: admin, developer, auditor, approver; users realm: jane the CEO, john the employee, auditor, with those realm roles), each with their password from the Secret
     demoUsers: false
-    ## @param platform.keycloak.existingSecret A Secret with the admin password under admin-password (the demo admin's too) and, with demoUsers, developer-, auditor-, jane- and john-password; empty: generated as the Secret keycloak and kept (set one for a render without a cluster)
+    ## @param platform.keycloak.existingSecret A Secret with the admin password under admin-password (the demo admin's too) and, with demoUsers, developer-, auditor-, approver-, jane- and john-password; empty: generated as the Secret keycloak and kept (set one for a render without a cluster)
     existingSecret: ""
     ## @param platform.keycloak.resources [object] Keycloak container resources (requests, limits)
     resources: {

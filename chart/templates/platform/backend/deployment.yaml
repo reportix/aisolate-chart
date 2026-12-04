@@ -92,6 +92,21 @@ spec:
             {{- if not (and $inRange (eq (floor (float64 $newKeys)) (float64 $newKeys))) }}{{ fail "platform.audit.keys.newPerMinute must be a whole number from 1 to 2147483647" }}{{ end }}
             - name: AISOLATE_AUDIT_KEYS_NEW_PER_MINUTE
               value: {{ $newKeys | int64 | quote }}
+            {{- /* The backend binds each of these into an int and refuses to start outside its bound: a render should say so first. A values file gives a float64, so check each whole before printing it as an integer. */}}
+            {{- $approvals := .Values.platform.audit.openings.approvals }}
+            {{- if not (and (has (kindOf $approvals) (list "int64" "float64")) (or (eq (float64 $approvals) 1.0) (eq (float64 $approvals) 2.0))) }}{{ fail "platform.audit.openings.approvals must be 1 or 2" }}{{ end }}
+            - name: AISOLATE_AUDIT_OPENINGS_APPROVALS
+              value: {{ $approvals | int64 | quote }}
+            {{- /* The ranges are one per setting, with the whole path spelled out, so that the check of documented parameters sees each. */}}
+            {{- $bounds := list (dict "name" "maxDays" "env" "MAX_DAYS" "n" .Values.platform.audit.openings.maxDays) (dict "name" "hours" "env" "HOURS" "n" .Values.platform.audit.openings.hours) (dict "name" "lapseDays" "env" "LAPSE_DAYS" "n" .Values.platform.audit.openings.lapseDays) }}
+            {{- range $b := $bounds }}
+            {{- $n := $b.n }}
+            {{- $isNumber := has (kindOf $n) (list "int64" "float64") }}
+            {{- $inRange := and $isNumber (ge (float64 $n) 1.0) (le (float64 $n) 2147483647.0) }}
+            {{- if not (and $inRange (eq (floor (float64 $n)) (float64 $n))) }}{{ fail (printf "platform.audit.openings.%s must be a whole number from 1 to 2147483647" $b.name) }}{{ end }}
+            - name: AISOLATE_AUDIT_OPENINGS_{{ $b.env }}
+              value: {{ $n | int64 | quote }}
+            {{- end }}
             - name: AISOLATE_AUDIT_INGEST_PORT
               value: "8085"
             - name: AISOLATE_AUDIT_RETENTION_MONTHS

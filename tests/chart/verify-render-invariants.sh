@@ -162,6 +162,23 @@ for bad in "--set $nk=0" "--set $nk=-1" "--set-json $nk=1.5" "--set-json $nk=214
   case "$err" in *"$nk must be a whole number from 1 to 2147483647"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
 done
 render_with --values "$values/full.yaml" --set "$nk=many" >/dev/null 2>&1 && fail "the chart rendered $nk=many"
+# The audit openings' four settings reach the backend quoted, and each bound is refused by the template.
+opening() { echo "$1" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "AISOLATE_AUDIT_OPENINGS_'"$2"'") | .value'; }
+for pair in APPROVALS:2 MAX_DAYS:31 HOURS:8 LAPSE_DAYS:7; do
+  [ "$(opening "$full" "${pair%:*}")" = "${pair#*:}" ] || fail "the backend does not carry the default AISOLATE_AUDIT_OPENINGS_${pair%:*}, ${pair#*:}"
+done
+op=platform.audit.openings
+[ "$(opening "$(render_with --values "$values/full.yaml" --set-json $op.hours=1000000)" HOURS)" = 1000000 ] || fail "$op.hours=1000000 does not reach the backend as 1000000"
+for bad in "$op.approvals=0" "$op.approvals=3"; do
+  err=$(render_with --values "$values/full.yaml" --set "$bad" 2>&1 >/dev/null) && fail "the chart rendered $bad"
+  case "$err" in *"$op.approvals must be 1 or 2"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
+done
+for name in maxDays hours lapseDays; do
+  for bad in "--set $op.$name=0" "--set-json $op.$name=1.5" "--set-json $op.$name=2147483648" "--set-json $op.$name=null"; do
+    err=$(render_with --values "$values/full.yaml" $bad 2>&1 >/dev/null) && fail "the chart rendered $bad"
+    case "$err" in *"$op.$name must be a whole number from 1 to 2147483647"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
+  done
+done
 # The whole render, the controller's settings included: the backend's variable is the one place the name may stand.
 master_named=$(echo "$full" | grep -o -w AISOLATE_AUDIT_KEY | grep -c . || true)
 [ "$master_named" = 1 ] || fail "the render names AISOLATE_AUDIT_KEY $master_named times, expected once: on the backend, and on no other pod"
