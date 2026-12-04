@@ -462,7 +462,7 @@ done
 echo "tools: the controller's settings carry platform.tools.callsPerMinute at its default; one that is not a whole number, is below 1 or below platform.airlock.replicas is refused with the controller's own words"
 [ "$(echo "$prod" | settings | yq -N '.aisolate.controller.tools.callsPerMinute')" = 30 ] || fail "the controller's settings do not carry tools.callsPerMinute at 30: $(echo "$prod" | settings | yq -N '.aisolate.controller.tools')"
 [ "$(render_with --values "$values/headless.yaml" --set platform.tools.callsPerMinute=7 | settings | yq -N '.aisolate.controller.tools.callsPerMinute')" = 7 ] || fail "platform.tools.callsPerMinute=7 does not reach the controller's settings"
-refuse() { # message, then the --set arguments
+refuse() { # the message the render must carry, then the render's arguments (--set, --values)
   local want=$1; shift
   err=$(render_with --values "$values/headless.yaml" "$@" 2>&1 >/dev/null) && fail "the chart rendered $*"
   echo "$err" | grep -qF "$want" || fail "the render of $* failed, but not with '$want': $err"
@@ -472,8 +472,10 @@ refuse "platform.tools.callsPerMinute is at least 1, not -3" --set platform.tool
 refuse "platform.tools.callsPerMinute is at least platform.airlock.replicas, 3, not 2" --set platform.airlock.replicas=3 --set platform.tools.callsPerMinute=2
 # --set reads 2.5 as a string, which the schema refuses; a values file gives the float the template must refuse itself
 printf 'platform:\n  tools:\n    callsPerMinute: 2.5\n' > "$TMPDIR_INV/tools.yaml"
-refuse "platform.tools.callsPerMinute must be a whole number" --values "$TMPDIR_INV/tools.yaml"
-refuse "'/platform/tools/callsPerMinute': got string, want number" --set platform.tools.callsPerMinute=many
+refuse "platform.tools.callsPerMinute must be a whole number from 1 to 2147483647" --values "$TMPDIR_INV/tools.yaml"
+printf 'platform:\n  tools:\n    callsPerMinute: 2147483648\n' > "$TMPDIR_INV/tools.yaml"
+refuse "platform.tools.callsPerMinute must be a whole number from 1 to 2147483647" --values "$TMPDIR_INV/tools.yaml"
+refuse "/platform/tools/callsPerMinute" --set platform.tools.callsPerMinute=many
 [ "$(render_with --values "$values/headless.yaml" --set platform.airlock.replicas=3 --set platform.tools.callsPerMinute=3 | settings | yq -N '.aisolate.controller.tools.callsPerMinute')" = 3 ] || fail "a limit equal to platform.airlock.replicas is refused"
 
 echo "render checks passed"

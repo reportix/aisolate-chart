@@ -238,7 +238,7 @@
                     "properties": {
                         "callsPerMinute": {
                             "type": "number",
-                            "description": "The tool calls one person may make in a minute through one version's door, shared between that version's airlock pods; a whole number of at least 1 and at least platform.airlock.replicas, or the chart refuses it",
+                            "description": "The tool calls one person may make in a minute through one version's door, shared between that version's airlock pods; a whole number from 1 to 2147483647 and at least platform.airlock.replicas, or the chart refuses it",
                             "default": 30
                         }
                     }

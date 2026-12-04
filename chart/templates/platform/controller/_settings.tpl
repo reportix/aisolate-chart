@@ -7,9 +7,9 @@
 {{- with .Values.platform.egress.dns }}{{ $_ := required "platform.egress.dns.port is required" .port }}{{ end -}}
 {{- range $host, $peer := .Values.platform.egress.hosts }}{{ $_ := required (printf "platform.egress.hosts.%s.port is required" $host) $peer.port }}{{ end -}}
 {{- if not (has .Values.platform.llms.bedrock.crossRegion (list "any" "geography" "none")) }}{{ fail "platform.llms.bedrock.crossRegion must be any, geography or none" }}{{ end -}}
-{{- /* The controller does not start below 1 or below the airlock replicas (each pod holds its share of the limit): refuse here, in its words. A values file gives a float64, so check it whole first. */ -}}
+{{- /* The controller binds it into an int and does not start above 2147483647, below 1 or below the airlock replicas (each pod holds its share of the limit): refuse here, in its words. A values file gives a float64, so check it whole first. */ -}}
 {{- $calls := .Values.platform.tools.callsPerMinute }}
-{{- if not (and (has (kindOf $calls) (list "int64" "float64")) (eq (floor (float64 $calls)) (float64 $calls))) }}{{ fail "platform.tools.callsPerMinute must be a whole number" }}{{ end -}}
+{{- if not (and (has (kindOf $calls) (list "int64" "float64")) (eq (floor (float64 $calls)) (float64 $calls)) (le (float64 $calls) 2147483647.0)) }}{{ fail "platform.tools.callsPerMinute must be a whole number from 1 to 2147483647" }}{{ end -}}
 {{- if lt (float64 $calls) 1.0 }}{{ fail (printf "platform.tools.callsPerMinute is at least 1, not %d" ($calls | int64)) }}{{ end -}}
 {{- if lt (float64 $calls) (float64 .Values.platform.airlock.replicas) }}{{ fail (printf "platform.tools.callsPerMinute is at least platform.airlock.replicas, %d, not %d" (.Values.platform.airlock.replicas | int64) ($calls | int64)) }}{{ end -}}
 aisolate:

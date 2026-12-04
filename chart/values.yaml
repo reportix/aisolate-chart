@@ -114,7 +114,7 @@ platform:
   
   ## The door to an airlock's tools: an airlock pod relays an outside agent's tool calls to its version's tools
   tools:
-    ## @param platform.tools.callsPerMinute The tool calls one person may make in a minute through one version's door, shared between that version's airlock pods; a whole number of at least 1 and at least platform.airlock.replicas, or the chart refuses it
+    ## @param platform.tools.callsPerMinute The tool calls one person may make in a minute through one version's door, shared between that version's airlock pods; a whole number from 1 to 2147483647 and at least platform.airlock.replicas, or the chart refuses it
     callsPerMinute: 30
 
   ## The Python runtimes: the airlock and tool server pods of an airlock whose code is Python
