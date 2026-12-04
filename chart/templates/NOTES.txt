@@ -16,7 +16,7 @@ Keycloak        {{ include "aisolate.scheme" . }}://{{ .Values.platform.keycloak
 {{- if eq .Values.platform.audit.text "clear" }}
 
 WARNING: This install does not seal audit text. Every question, answer and tool argument is kept in clear, and the admin, the auditors and each space's developers read it. Use it for development only.
-{{- end }}
+{{ end }}
 Status: kubectl get spaces,airlocks,airlockversions -n {{ .Release.Namespace }}
 {{- if not .Values.platform.egress.apiServer.cidr }}
 

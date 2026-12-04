@@ -555,7 +555,7 @@
                         },
                         "failClosed": {
                             "type": "boolean",
-                            "description": "An airlock pod refuses with 503 \"audit unavailable\" every question while its buffer of lines the backend has not taken is full, and an asker whose key it cannot have; false: it answers, a line that does not fit is lost from the trail (stdout keeps it, sealed) and one without a key is written nowhere",
+                            "description": "An airlock pod refuses with 503 \"audit unavailable\" every question while its buffer of lines the backend has not taken is full, and, on a sealing install, an asker whose key it cannot have; false: it answers, a line that does not fit is lost from the trail (stdout keeps it, sealed on a sealing install) and, on a sealing install, one without a key is written nowhere",
                             "default": true
                         },
                         "stdout": {

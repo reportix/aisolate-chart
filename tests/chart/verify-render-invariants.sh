@@ -395,6 +395,11 @@ for bad in plain Clear CLEAR " clear" ""; do
 done
 refused "platform.audit.text must be sealed or clear" --values "$values/full.yaml" --set platform.audit.text=plain --skip-schema-validation
 refused "platform.audit.text must be sealed or clear" --values "$values/full.yaml" --set-json platform.audit.text=true --skip-schema-validation
+err=$(render_with --values "$values/full.yaml" --set-string platform.audit.text=plain 2>&1 >/dev/null) && fail "the chart rendered platform.audit.text=plain"
+case "$err" in *plain*) fail "the refusal of platform.audit.text=plain shows the value: $err" ;; esac
+# The notice stands apart: a blank line after it, before the status line.
+[ -z "$(notes --values "$values/full.yaml" --set platform.audit.text=clear | grep -A1 -F -- "WARNING: $notice" | sed -n 2p)" ] \
+  || fail "Helm's notes run the clear notice into the next line"
 
 echo "conversations: the backend carries the five bounds at the values' defaults and the users' identity provider the pods are given, also beside an operators' provider of its own; the controller's settings name the backend's conversation endpoint on the ingest port with the UI alone"
 backend_var() { yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[] | select(.name == "'"$1"'") | .value'; }
