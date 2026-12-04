@@ -295,7 +295,9 @@ platform:
   # The audit trail is the platform's: each airlock pod hands its lines to the backend (headless=false), which keeps
   # them append-only and hash-chained per airlock. Headless has no backend: the pods print the lines to stdout alone.
   audit:
-    ## @param platform.audit.failClosed An airlock pod refuses with 503 "audit unavailable" every question while its buffer of lines the backend has not taken is full, and an asker whose key it cannot have; false: it answers, a line that does not fit is lost from the trail (stdout keeps it, sealed) and one without a key is written nowhere
+    ## @param platform.audit.text sealed: each audit line's questions, answers and tool arguments are sealed under their person's key, and only an approved opening reads them; clear: a development install keeping that text in clear, which the admin, the auditors and each space's developers read, and the AIsolate UI says so on every page. Install-wide: no space, airlock or version changes it. Headless lines are clear whatever it says (no backend, no key directory). Anything but sealed or clear is refused
+    text: sealed
+    ## @param platform.audit.failClosed An airlock pod refuses with 503 "audit unavailable" every question while its buffer of lines the backend has not taken is full, and, on a sealing install, an asker whose key it cannot have; false: it answers, a line that does not fit is lost from the trail (stdout keeps it, sealed on a sealing install) and, on a sealing install, one without a key is written nowhere
     failClosed: true
     ## @param platform.audit.stdout Each audit line is also printed to the airlock pod's stdout, for a SIEM's log collector; headless keeps it on regardless
     stdout: true

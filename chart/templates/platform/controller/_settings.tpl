@@ -6,6 +6,8 @@
 {{- with .Values.platform.identity.egress }}{{ $_ := required "platform.identity.egress.port is required" .port }}{{ end -}}
 {{- with .Values.platform.egress.dns }}{{ $_ := required "platform.egress.dns.port is required" .port }}{{ end -}}
 {{- range $host, $peer := .Values.platform.egress.hosts }}{{ $_ := required (printf "platform.egress.hosts.%s.port is required" $host) $peer.port }}{{ end -}}
+{{- /* Refused here, which renders headless too, where no backend is: the backend refuses it at start, and Recreate stops the running one first. Without the value, as the backend's other settings. */ -}}
+{{- if not (has .Values.platform.audit.text (list "sealed" "clear")) }}{{ fail "platform.audit.text must be sealed or clear" }}{{ end -}}
 {{- if not (has .Values.platform.llms.bedrock.crossRegion (list "any" "geography" "none")) }}{{ fail "platform.llms.bedrock.crossRegion must be any, geography or none" }}{{ end -}}
 {{- /* The controller binds it into an int and does not start above 2147483647, below 1 or below the airlock replicas (each pod holds its share of the limit): refuse here, in its words. A values file gives a float64, so check it whole first. */ -}}
 {{- $calls := .Values.platform.tools.callsPerMinute }}
@@ -67,6 +69,7 @@ aisolate:
       url: {{ ternary "" (printf "http://backend.%s.svc:8085/v1/audit/events" .Release.Namespace) .Values.headless | quote }}
       failClosed: {{ .Values.platform.audit.failClosed }}
       stdout: {{ .Values.platform.audit.stdout }}
+      text: {{ .Values.platform.audit.text }}
     conversations:
       url: {{ ternary "" (printf "http://backend.%s.svc:8085/v1/conversations" .Release.Namespace) .Values.headless | quote }}
     llms:
