@@ -109,7 +109,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Controller image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.43-88efa6570d"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -157,7 +157,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Airlock image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.43-88efa6570d"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -215,7 +215,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Tool server image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.43-88efa6570d"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -264,7 +264,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Python airlock image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.43-88efa6570d"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -296,7 +296,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Python tool server image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.43-88efa6570d"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -914,7 +914,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Keycloak image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.43-88efa6570d"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -1026,7 +1026,7 @@
                                 "tag": {
                                     "type": "string",
                                     "description": "Backend image tag: the deploy flow keeps it at the app's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
-                                    "default": "0.1.43-88efa6570d"
+                                    "default": "0.1.44-5344d2a414"
                                 },
                                 "digest": {
                                     "type": "string",
