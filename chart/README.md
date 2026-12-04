@@ -70,7 +70,8 @@ example `arn:aws:kms:eu-west-2:111122223333:key/<key id>`; an alias, an alias AR
 would stop the backend. The backend reaches KMS by HTTPS to a public address, or by the peer `egress` names (a VPC
 endpoint's subnets) on its port alone. Its AWS credentials come through the AWS SDK's default chain: a role by IAM roles for
 service accounts (`serviceAccountAnnotations: {eks.amazonaws.com/role-arn: <role ARN>}`, on the ServiceAccount `backend`;
-STS is reached by the public rule, or by `credentialsEgress` once KMS has a peer), a role by EKS Pod Identity (an
+STS's public endpoint is reached by the public rule, rendered while `egress` names no peer, and STS's VPC endpoint, whose
+private addresses that rule excepts, by `credentialsEgress`, with or without a KMS peer), a role by EKS Pod Identity (an
 association for the ServiceAccount `backend`, and `credentialsEgress: {cidr: 169.254.170.23/32, port: 80}`, since the
 public rule excepts link-local addresses), or, as a last resort, long-lived keys from the Secret `credentialsSecret` names,
 under `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, handed to the backend's pod alone. The controller's Role reads every
