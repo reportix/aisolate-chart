@@ -162,6 +162,21 @@ for bad in "--set $nk=0" "--set $nk=-1" "--set-json $nk=1.5" "--set-json $nk=214
   case "$err" in *"$nk must be a whole number from 1 to 2147483647"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
 done
 render_with --values "$values/full.yaml" --set "$nk=many" >/dev/null 2>&1 && fail "the chart rendered $nk=many"
+# The gateway's three limits reach the controller's settings and, the two of them, the backend, as whole numbers; each bound is refused by the template.
+gw() { echo "$1" | settings | yq '.aisolate.controller.gateway.'"$2"; }
+genv() { echo "$1" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "AISOLATE_GATEWAY_'"$2"'") | .value'; }
+[ "$(gw "$full" maxRequestBytes)" = 1048576 ] && [ "$(gw "$full" maxAnswerBytes)" = 1048576 ] && [ "$(gw "$full" auditBufferBytes)" = 268435456 ] || fail "the controller's settings do not carry the gateway's default limits"
+[ "$(genv "$full" MAX_REQUEST_BYTES)" = 1048576 ] && [ "$(genv "$full" MAX_ANSWER_BYTES)" = 1048576 ] || fail "the backend does not carry the gateway's default limits"
+gwv=$(render_with --values "$values/full.yaml" --set-json platform.gateway.maxRequestBytes=5000000 --set-json platform.gateway.maxAnswerBytes=2147483647 --set-json platform.gateway.auditBufferBytes=1048576)
+[ "$(gw "$gwv" maxRequestBytes)" = 5000000 ] && [ "$(genv "$gwv" MAX_REQUEST_BYTES)" = 5000000 ] || fail "platform.gateway.maxRequestBytes does not reach the controller and the backend as 5000000: an integer binds, 5e+06 does not"
+[ "$(gw "$gwv" maxAnswerBytes)" = 2147483647 ] && [ "$(genv "$gwv" MAX_ANSWER_BYTES)" = 2147483647 ] && [ "$(gw "$gwv" auditBufferBytes)" = 1048576 ] || fail "the gateway's limits at their bounds do not reach the controller and the backend"
+for g in maxRequestBytes:1 maxAnswerBytes:1 auditBufferBytes:1048576; do
+  gk=platform.gateway.${g%:*}; gmin=${g#*:}
+  for bad in "$gk=$((gmin - 1))" "$gk=2147483648" "$gk=1.5" "$gk=null"; do
+    err=$(render_with --values "$values/full.yaml" --set-json "$bad" 2>&1 >/dev/null) && fail "the chart rendered $bad, which is not a whole number from $gmin to 2147483647"
+    case "$err" in *"$gk must be a whole number from $gmin to 2147483647"*) ;; *) fail "$bad was refused, but not by the template's message: $err" ;; esac
+  done
+done
 # The audit openings' four settings reach the backend quoted, and each bound is refused by the template.
 opening() { echo "$1" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "AISOLATE_AUDIT_OPENINGS_'"$2"'") | .value'; }
 for pair in APPROVALS:2 MAX_DAYS:31 HOURS:8 LAPSE_DAYS:7; do
