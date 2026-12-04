@@ -72,7 +72,31 @@
       "webOrigins": [
         "{{ include "aisolate.scheme" . }}://{{ .Values.platform.chat.host }}"
       ]
+    }{{- if .Values.platform.keycloak.demoUsers }},
+    {
+      "clientId": "reporting",
+      "name": "Demo machine client: a reporting system that asks a gateway as itself or, when a gateway's onBehalfOf lists it, for a person it names (client credentials, no e-mail)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${REPORTING_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "protocolMappers": [],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "aisolate"
+      ]
     }
+    {{- end }}
   ],
   "components": {
     "org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy": [
@@ -237,6 +261,11 @@
       "realmRoles": [
         "auditor"
       ]
+    },
+    {
+      "username": "service-account-reporting",
+      "enabled": true,
+      "serviceAccountClientId": "reporting"
     }
   ]
 {{- end }}

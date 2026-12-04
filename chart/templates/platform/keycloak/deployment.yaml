@@ -77,6 +77,12 @@ spec:
                   name: {{ $.Values.platform.keycloak.existingSecret | default "keycloak" }}
                   key: {{ $user }}-password
             {{- end }}
+            {{- /* The demo machine client's secret, filled into the users realm's ${REPORTING_SECRET} at import. */}}
+            - name: REPORTING_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.platform.keycloak.existingSecret | default "keycloak" }}
+                  key: reporting-secret
             {{- end }}
           ports:
             - name: http

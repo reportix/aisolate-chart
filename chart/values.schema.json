@@ -968,12 +968,12 @@
                         },
                         "demoUsers": {
                             "type": "boolean",
-                            "description": "Create the demo cast at the first start (operators realm: admin, developer, auditor, approver; users realm: jane the CEO, john the employee, auditor, with those realm roles), each with their password from the Secret",
+                            "description": "Create the demo cast at the first start (operators realm: admin, developer, auditor, approver; users realm: jane the CEO, john the employee, auditor, with those realm roles), each with their password from the Secret; and in the users realm the machine client reporting (client credentials, a service account with no e-mail, the aisolate scope), its secret the Secret's reporting-secret, for a gateway's on-behalf-of opt-in: no gateway lists it until its onBehalfOf names it",
                             "default": false
                         },
                         "existingSecret": {
                             "type": "string",
-                            "description": "A Secret with the admin password under admin-password (the demo admin's too) and, with demoUsers, developer-, auditor-, approver-, jane- and john-password; empty: generated as the Secret keycloak and kept (set one for a render without a cluster)",
+                            "description": "A Secret with the admin password under admin-password (the demo admin's too) and, with demoUsers, developer-, auditor-, approver-, jane- and john-password and reporting-secret, the demo machine client's; empty: generated as the Secret keycloak and kept (set one for a render without a cluster)",
                             "default": ""
                         },
                         "resources": {
