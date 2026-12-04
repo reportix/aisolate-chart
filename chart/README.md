@@ -37,8 +37,9 @@ and the namespace's policies. How to install it and which values to set: the
   `keycloak` that the chart generates gains that key on the upgrade; an install that names `platform.keycloak.existingSecret`
   with `demoUsers` adds `reporting-secret` to its Secret before it upgrades, or Keycloak's pod cannot start. An install whose
   users realm is already imported does not gain the client from the upgrade either: create `reporting` in Keycloak's admin
-  console (confidential, client credentials alone with a service account, the `aisolate` client scope among its defaults), or
-  delete the claim `keycloak` to import the realms again. No gateway lists it until its `onBehalfOf` names it.
+  console (confidential, client credentials alone with a service account, the `aisolate` client scope among its defaults)
+  and set its secret to the Secret's `reporting-secret`, or delete the claim `keycloak` to import the realms again. No
+  gateway lists it until its `onBehalfOf` names it.
 
 ## Keys, backups and the audit trail
 
