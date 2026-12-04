@@ -334,7 +334,7 @@ platform:
       lapseDays: 7
   
   # An airlock that keeps conversations has each person's earlier questions recalled; the backend (headless=false) keeps
-  # them sealed per person, within these bounds. Headless has no backend: a pod keeps them in its memory, until it restarts.
+  # them and their answers sealed per person, within these bounds. Headless has no backend: a pod keeps them in its memory, until it restarts.
   conversations:
     ## @param platform.conversations.retentionDays The default for an airlock that names none: the days a conversation may stay idle before it is removed; a whole number from 1 to 2147483647, or the chart refuses it
     retentionDays: 30
@@ -344,6 +344,8 @@ platform:
     maxExchanges: 200
     ## @param platform.conversations.maxPerPerson Conversations kept per person per airlock: a new one beyond them removes the one idle the longest; a whole number from 1 to 2147483647, or the chart refuses it
     maxPerPerson: 500
+    ## @param platform.conversations.maxAnswerBytes The largest answer document kept: a larger one is not kept, its question is; a whole number from 1 to 16777216, or the chart refuses it
+    maxAnswerBytes: 262144
   
   builder:
     ## @param platform.builder.maxDrafts The running drafts one builder may have in one space, those awaiting approval included; a whole number from 1 to 2147483647, or the chart refuses it
