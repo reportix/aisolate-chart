@@ -98,9 +98,9 @@ fails closed, and an airlock runs without code only. The API host's Ingress take
 
 An airlock that keeps conversations (`spec.conversations.keep`) has each person's earlier questions recalled. Its pods open the
 person's conversation on the same port and append each question to it (`POST /v1/conversations/open` and
-`/v1/conversations/exchanges`) with their audit token, and the backend keeps the questions in its database, sealed under each
+`/v1/conversations/exchanges`) with their audit token, and the backend keeps the questions and their answers in its database, sealed under each
 person's own key (wrapped like the others), within `platform.conversations`: the days a conversation may stay
-idle, the exchanges one keeps, the conversations a person keeps in one airlock. Before it opens one, the backend checks a
+idle, the exchanges one keeps, the conversations a person keeps in one airlock, the largest answer document it keeps. Before it opens one, the backend checks a
 person's token against the users' identity provider, `platform.identity`, as the pods admit it: it reaches that provider by the
 pods' peer (`platform.identity.egress`, or the chart's Keycloak) on its port alone, or by HTTPS to a public address when the
 provider has no peer. The controller gives every airlock pod that endpoint, so the upgrade that brings it restarts each version's

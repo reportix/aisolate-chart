@@ -334,7 +334,7 @@ platform:
       lapseDays: 7
   
   # An airlock that keeps conversations has each person's earlier questions recalled; the backend (headless=false) keeps
-  # them sealed per person, within these bounds. Headless has no backend: a pod keeps them in its memory, until it restarts.
+  # them and their answers sealed per person, within these bounds. Headless has no backend: a pod keeps them in its memory, until it restarts.
   conversations:
     ## @param platform.conversations.retentionDays The default for an airlock that names none: the days a conversation may stay idle before it is removed; a whole number from 1 to 2147483647, or the chart refuses it
     retentionDays: 30

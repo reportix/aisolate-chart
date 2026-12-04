@@ -450,6 +450,9 @@ echo "conversations.maxAnswerBytes: the backend carries it at the value's defaul
 [ "$(echo "$ui" | backend_var AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES)" = 262144 ] || fail "the backend does not carry AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES=262144 by default"
 [ "$(render_with "${ui_args[@]}" --set platform.conversations.maxAnswerBytes=5 | backend_var AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES)" = 5 ] || fail "platform.conversations.maxAnswerBytes=5 does not render as AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES=5"
 [ "$(render_with "${ui_args[@]}" --set platform.conversations.maxAnswerBytes=16777216 | backend_var AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES)" = 16777216 ] || fail "platform.conversations.maxAnswerBytes=16777216 does not render whole"
+# A value from a values file is a float64, as operators set values: it must still render whole, not as 1.6777216e+07.
+printf 'platform:\n  conversations:\n    maxAnswerBytes: 16777216\n' > "$TMPDIR_INV/answer.yaml"
+[ "$(render_with "${ui_args[@]}" --values "$TMPDIR_INV/answer.yaml" | backend_var AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES)" = 16777216 ] || fail "platform.conversations.maxAnswerBytes of 16777216 from a values file does not render as AISOLATE_CONVERSATIONS_MAX_ANSWER_BYTES=16777216"
 for bad in 0 -1 2.5 16777217 1e20; do
   printf 'platform:\n  conversations:\n    maxAnswerBytes: %s\n' "$bad" > "$TMPDIR_INV/answer.yaml"
   err=$(render_with "${ui_args[@]}" --values "$TMPDIR_INV/answer.yaml" 2>&1 >/dev/null) && fail "the chart rendered platform.conversations.maxAnswerBytes=$bad"
