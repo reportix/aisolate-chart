@@ -233,14 +233,15 @@ static=$(render_with "${kms_args[@]}" --set platform.audit.keys.awsKms.credentia
 [ "$(echo "$static" | aws_keys)" = "backend:AWS_ACCESS_KEY_ID:mine/AWS_ACCESS_KEY_ID backend:AWS_SECRET_ACCESS_KEY:mine/AWS_SECRET_ACCESS_KEY " ] || fail "the static keys do not reach the backend alone, from the Secret: $(echo "$static" | aws_keys)"
 static_named=$(echo "$static" | yq ea -o json -I0 '[.]' | jq -r '[.[] | select([.. | strings | select(test("\\bmine\\b"))] | length > 0) | .kind + "/" + .metadata.name] | join(" ")')
 [ "$static_named" = "Deployment/backend" ] || fail "the objects that name the static keys' Secret are '$static_named', expected the backend's Deployment alone"
-refused() { # what the message must name (or its JSON pointer, as the schema's refusal names it since Helm 3.18), then the render's arguments
+refused() { # what the message must name, then the render's arguments
   local expect=$1 err; shift
   err=$(render_with "$@" 2>&1 >/dev/null) && fail "the chart rendered $*"
-  case "$err" in *"$expect"* | *"/$(echo "$expect" | tr . /)'"*) ;; *) fail "$* was refused, but not naming $expect: $err" ;; esac
+  case "$err" in *"$expect"*) ;; *) fail "$* was refused, but not naming $expect: $err" ;; esac
 }
-# The schema's enum refuses it first; the template refuses it too, for a render that skips the schema.
-refused platform.audit.keys.provider --values "$values/full.yaml" --set platform.audit.keys.provider=hsm
-refused "platform.audit.keys.provider must be secret or aws-kms" --values "$values/full.yaml" --set platform.audit.keys.provider=hsm --skip-schema-validation
+# The schema admits any string here: the template's message is the refusal, with the schema and without it.
+for skip in "" --skip-schema-validation; do
+  refused "platform.audit.keys.provider must be secret or aws-kms" --values "$values/full.yaml" --set platform.audit.keys.provider=hsm $skip
+done
 refused platform.audit.keys.awsKms.keyId --values "$values/full.yaml" --set platform.audit.keys.provider=aws-kms
 # The backend refuses these at start, and Recreate stops the running one first. A key id is no secret, but a mistaken value
 # may be anything: the message names the form, never the value.

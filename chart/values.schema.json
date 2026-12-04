@@ -563,7 +563,6 @@
                             "properties": {
                                 "provider": {
                                     "type": "string",
-                                    "enum": ["secret", "aws-kms"],
                                     "description": "The key service that wraps every person's keys: secret (the backend, under the master key in the audit-key Secret) or aws-kms (a KMS key of yours, awsKms.keyId; no audit-key Secret then)",
                                     "default": "secret"
                                 },
