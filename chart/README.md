@@ -181,15 +181,16 @@ database backup do not open.
 
 ### helm test
 
-| Name                    | Description                                                                                                              | Value                                                                     |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `test.toolServers`      | Tool server Services helm test must find unreachable (skipped while absent)                                              | `[]`                                                                      |
-| `test.ingressService`   | The ingress controller's Service in the platform.egress.ingressFrom namespace, which helm test calls the release through | `ingress-nginx-controller`                                                |
-| `test.image.registry`   | helm test's curl image registry                                                                                          | `""`                                                                      |
-| `test.image.repository` | helm test's curl image repository                                                                                        | `curlimages/curl`                                                         |
-| `test.image.tag`        | helm test's curl image tag, used only with allowTags                                                                     | `8.14.1`                                                                  |
-| `test.image.digest`     | helm test's curl image digest (sha256:…), the chart's pin of 8.14.1; wins over the tag                                   | `sha256:9a1ed35addb45476afa911696297f8e115993df459278ed036182dd2cd22b67b` |
-| `test.image.pullPolicy` | helm test's curl image pull policy                                                                                       | `IfNotPresent`                                                            |
+| Name                    | Description                                                                                                                                                                 | Value                                                                     |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `test.toolServers`      | Tool server Services helm test must find unreachable (skipped while absent)                                                                                                 | `[]`                                                                      |
+| `test.lendingServices`  | Airlock pod Services (<space>-<airlock>-<version>-airlock) whose lending port, 8082, helm test must find unreachable from a pod that borrows nothing (skipped while absent) | `[]`                                                                      |
+| `test.ingressService`   | The ingress controller's Service in the platform.egress.ingressFrom namespace, which helm test calls the release through                                                    | `ingress-nginx-controller`                                                |
+| `test.image.registry`   | helm test's curl image registry                                                                                                                                             | `""`                                                                      |
+| `test.image.repository` | helm test's curl image repository                                                                                                                                           | `curlimages/curl`                                                         |
+| `test.image.tag`        | helm test's curl image tag, used only with allowTags                                                                                                                        | `8.14.1`                                                                  |
+| `test.image.digest`     | helm test's curl image digest (sha256:…), the chart's pin of 8.14.1; wins over the tag                                                                                      | `sha256:9a1ed35addb45476afa911696297f8e115993df459278ed036182dd2cd22b67b` |
+| `test.image.pullPolicy` | helm test's curl image pull policy                                                                                                                                          | `IfNotPresent`                                                            |
 
 ### Platform
 

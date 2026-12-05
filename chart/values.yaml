@@ -24,6 +24,9 @@ test:
   ## @param test.toolServers Tool server Services helm test must find unreachable (skipped while absent)
   toolServers: [
     ]
+  ## @param test.lendingServices Airlock pod Services (<space>-<airlock>-<version>-airlock) whose lending port, 8082, helm test must find unreachable from a pod that borrows nothing (skipped while absent)
+  lendingServices: [
+    ]
   ## @param test.ingressService The ingress controller's Service in the platform.egress.ingressFrom namespace, which helm test calls the release through
   ingressService: ingress-nginx-controller
   image:

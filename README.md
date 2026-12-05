@@ -36,7 +36,9 @@ run `kubectl apply --server-side --force-conflicts -f chart/crds` before every `
 Then apply a `Space`, its `Airlock`s and their `AirlockVersion`s: the export is one file for `kubectl apply -f`, Argo CD or Flux, or `aisolate deploy` with
 the UI (a headless install runs airlocks without code only). Create the Secrets its `secretRef`s name first, with the keys
 `username` and `password`. Once a `Space` exists, `helm test aisolate -n aisolate` checks from a pod that the release answers
-through the ingress controller and that its discovery pods, and the Services in `test.toolServers`, are unreachable.
+through the ingress controller and that its discovery pods, and the Services in `test.toolServers`, are unreachable. The Services in
+`test.lendingServices` (an airlock pod's, `<space>-<airlock>-<version>-airlock`) are probed on their lending port, 8082: any HTTP answer
+at `/lending/mcp`, a 404 included, fails the test, since only the airlock pods that borrow from that airlock may reach it.
 
 ## Values you will set
 

@@ -548,4 +548,17 @@ printf 'platform:\n  lending:\n    maxAirlocks: 2147483648\n' > "$TMPDIR_INV/len
 refuse "platform.lending.maxAirlocks must be a whole number from 1 to 2147483647" --values "$TMPDIR_INV/lending.yaml"
 refuse "/platform/lending/maxAirlocks" --set platform.lending.maxAirlocks=many
 
+echo "helm test: the lending port of a Service named in test.lendingServices is probed and any HTTP answer, a 404 included, fails the probe; with the default none is probed"
+test_script() { yq -N 'select(.kind == "Pod" and .metadata.name == "aisolate-test-reachability") | .spec.containers[0].args[0]'; }
+# Here-strings: grep -q closing a pipe early would fail echo with SIGPIPE, which pipefail reads as no match
+default_script=$(echo "$prod" | test_script)
+grep -qF '/lending/mcp' <<<"$default_script" && fail "the helm test probes a lending port nobody named in test.lendingServices"
+lending_script=$(render_with --values "$values/headless.yaml" --set 'test.lendingServices={hr-hr-contracts-v2-airlock}' | test_script)
+grep -qE '^ *for svc in hr-hr-contracts-v2-airlock ;' <<<"$lending_script" || fail "the helm test does not loop over the Service named in test.lendingServices: $lending_script"
+lending_probe=$(grep -F '/lending/mcp' <<<"$lending_script" || true)
+[ "$(grep -c . <<<"$lending_probe")" = 1 ] && grep -qF 'http://$svc:8082/lending/mcp' <<<"$lending_probe" || fail "the helm test does not probe http://<service>:8082/lending/mcp once: $lending_probe"
+# curl exits 0 on any answer unless told to fail on an HTTP error (-f, --fail): a 404 from the port must still fail the probe
+grep -qE -- ' (-[a-zA-Z]*f[a-zA-Z]*|--fail[a-z-]*) ' <<<"$lending_probe" && fail "the lending probe lets an HTTP error answer pass: $lending_probe"
+grep -qF 'answered on its lending port' <<<"$lending_script" || fail "the lending probe does not fail with its message"
+
 echo "render checks passed"
