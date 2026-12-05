@@ -117,6 +117,11 @@ platform:
     ## @param platform.tools.callsPerMinute The tool calls one person may make in a minute through one version's door, shared between that version's airlock pods; a whole number from 1 to 2147483647 and at least platform.airlock.replicas, or the chart refuses it
     callsPerMinute: 30
   
+  ## Lending: an airlock's version may borrow tools from other airlocks
+  lending:
+    ## @param platform.lending.maxAirlocks From how many airlocks one version may borrow tools; a whole number from 1 to 2147483647, or the chart refuses it
+    maxAirlocks: 8
+  
   ## The Python runtimes: the airlock and tool server pods of an airlock whose code is Python
   ## (spec.jar.language: python), with the Java pods' pull policy, replicas and resources.
   airlockPython:
