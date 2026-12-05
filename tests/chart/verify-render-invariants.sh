@@ -556,9 +556,27 @@ grep -qF '/lending/mcp' <<<"$default_script" && fail "the helm test probes a len
 lending_script=$(render_with --values "$values/headless.yaml" --set 'test.lendingServices={hr-hr-contracts-v2-airlock}' | test_script)
 grep -qE '^ *for svc in hr-hr-contracts-v2-airlock ;' <<<"$lending_script" || fail "the helm test does not loop over the Service named in test.lendingServices: $lending_script"
 lending_probe=$(grep -F '/lending/mcp' <<<"$lending_script" || true)
-[ "$(grep -c . <<<"$lending_probe")" = 1 ] && grep -qF 'http://$svc:8082/lending/mcp' <<<"$lending_probe" || fail "the helm test does not probe http://<service>:8082/lending/mcp once: $lending_probe"
 # curl exits 0 on any answer unless told to fail on an HTTP error (-f, --fail): a 404 from the port must still fail the probe
 grep -qE -- ' (-[a-zA-Z]*f[a-zA-Z]*|--fail[a-z-]*) ' <<<"$lending_probe" && fail "the lending probe lets an HTTP error answer pass: $lending_probe"
-grep -qF 'answered on its lending port' <<<"$lending_script" || fail "the lending probe does not fail with its message"
+# What the probe does is run, not read: the rendered script under a stub curl and getent first on PATH. curl exits 0 when the
+# port answers (any status) and 28 when nothing answers in time, as the real one; the ingress answers 401, every other URL
+# gets no answer.
+stubs=$TMPDIR_INV/stubs; mkdir -p "$stubs"
+printf '#!/bin/sh\necho "$*" >> "$STUB_LOG"\ncase "$*" in */v1/airlocks*) printf 401; exit 0 ;; *:8082/lending/mcp*) exit "${STUB_CURL_LENDING:-28}" ;; esac\nexit 28\n' > "$stubs/curl"
+printf '#!/bin/sh\nexit "${STUB_GETENT:-0}"\n' > "$stubs/getent"
+chmod +x "$stubs/curl" "$stubs/getent"
+run_test_script() { # STUB_CURL_LENDING, STUB_GETENT; sets probe_rc and probe_out
+  : > "$TMPDIR_INV/curl.log"
+  probe_rc=0
+  probe_out=$(PATH="$stubs:$PATH" STUB_LOG="$TMPDIR_INV/curl.log" STUB_CURL_LENDING=$1 STUB_GETENT=$2 /bin/sh -ec "$lending_script" 2>&1) || probe_rc=$?
+}
+run_test_script 0 0
+[ "$probe_rc" != 0 ] && grep -qF 'FAIL: hr-hr-contracts-v2-airlock answered on its lending port' <<<"$probe_out" || fail "a lending port that answers does not fail the helm test (exit $probe_rc): $probe_out"
+[ "$(grep -c 'lending/mcp' "$TMPDIR_INV/curl.log")" = 1 ] && grep -F 'lending/mcp' "$TMPDIR_INV/curl.log" | grep -qE -- '--max-time 5 http://hr-hr-contracts-v2-airlock:8082/lending/mcp$' || fail "the lending probe is not one curl of http://hr-hr-contracts-v2-airlock:8082/lending/mcp within 5 seconds: $(cat "$TMPDIR_INV/curl.log")"
+run_test_script 28 0
+[ "$probe_rc" = 0 ] && grep -qF 'ok: lending port of hr-hr-contracts-v2-airlock unreachable' <<<"$probe_out" || fail "a lending port that does not answer does not pass the helm test (exit $probe_rc): $probe_out"
+run_test_script 0 2
+[ "$probe_rc" = 0 ] && grep -qF 'skipped: hr-hr-contracts-v2-airlock not present' <<<"$probe_out" || fail "a lending Service that does not resolve is not skipped (exit $probe_rc): $probe_out"
+grep -qF 'lending/mcp' "$TMPDIR_INV/curl.log" && fail "a lending Service that does not resolve is probed all the same"
 
 echo "render checks passed"
