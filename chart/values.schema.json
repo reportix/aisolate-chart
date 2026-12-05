@@ -99,7 +99,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Controller image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-internal.sonatype.reportix.com"
+                                    "default": "docker-public.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
@@ -147,7 +147,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Airlock image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-internal.sonatype.reportix.com"
+                                    "default": "docker-public.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
@@ -205,7 +205,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Tool server image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-internal.sonatype.reportix.com"
+                                    "default": "docker-public.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
@@ -254,7 +254,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Python airlock image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-internal.sonatype.reportix.com"
+                                    "default": "docker-public.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
@@ -286,7 +286,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Python tool server image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-internal.sonatype.reportix.com"
+                                    "default": "docker-public.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
@@ -904,7 +904,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Keycloak image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-internal.sonatype.reportix.com"
+                                    "default": "docker-public.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
@@ -1016,7 +1016,7 @@
                                 "registry": {
                                     "type": "string",
                                     "description": "Backend image registry; the default is the public one, whose image the chart pins by tag",
-                                    "default": "docker-internal.sonatype.reportix.com"
+                                    "default": "docker-public.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
