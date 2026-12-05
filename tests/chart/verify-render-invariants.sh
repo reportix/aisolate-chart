@@ -537,4 +537,15 @@ refuse "platform.tools.callsPerMinute must be a whole number from 1 to 214748364
 refuse "/platform/tools/callsPerMinute" --set platform.tools.callsPerMinute=many
 [ "$(render_with --values "$values/headless.yaml" --set platform.airlock.replicas=3 --set platform.tools.callsPerMinute=3 | settings | yq -N '.aisolate.controller.tools.callsPerMinute')" = 3 ] || fail "a limit equal to platform.airlock.replicas is refused"
 
+echo "lending: the controller's settings carry platform.lending.maxAirlocks at its default; one that is not a whole number from 1 to 2147483647 is refused, below 1 with the controller's own words"
+[ "$(echo "$prod" | settings | yq -N '.aisolate.controller.lending.maxAirlocks')" = 8 ] || fail "the controller's settings do not carry lending.maxAirlocks at 8: $(echo "$prod" | settings | yq -N '.aisolate.controller.lending')"
+[ "$(render_with --values "$values/headless.yaml" --set platform.lending.maxAirlocks=3 | settings | yq -N '.aisolate.controller.lending.maxAirlocks')" = 3 ] || fail "platform.lending.maxAirlocks=3 does not reach the controller's settings"
+refuse "platform.lending.maxAirlocks is at least 1, not 0" --set platform.lending.maxAirlocks=0
+refuse "platform.lending.maxAirlocks is at least 1, not -3" --set platform.lending.maxAirlocks=-3
+printf 'platform:\n  lending:\n    maxAirlocks: 2.5\n' > "$TMPDIR_INV/lending.yaml"
+refuse "platform.lending.maxAirlocks must be a whole number from 1 to 2147483647" --values "$TMPDIR_INV/lending.yaml"
+printf 'platform:\n  lending:\n    maxAirlocks: 2147483648\n' > "$TMPDIR_INV/lending.yaml"
+refuse "platform.lending.maxAirlocks must be a whole number from 1 to 2147483647" --values "$TMPDIR_INV/lending.yaml"
+refuse "/platform/lending/maxAirlocks" --set platform.lending.maxAirlocks=many
+
 echo "render checks passed"

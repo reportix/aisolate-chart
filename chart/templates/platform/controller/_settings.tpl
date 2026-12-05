@@ -14,6 +14,10 @@
 {{- if not (and (has (kindOf $calls) (list "int64" "float64")) (eq (floor (float64 $calls)) (float64 $calls)) (le (float64 $calls) 2147483647.0)) }}{{ fail "platform.tools.callsPerMinute must be a whole number from 1 to 2147483647" }}{{ end -}}
 {{- if lt (float64 $calls) 1.0 }}{{ fail (printf "platform.tools.callsPerMinute is at least 1, not %d" ($calls | int64)) }}{{ end -}}
 {{- if lt (float64 $calls) (float64 .Values.platform.airlock.replicas) }}{{ fail (printf "platform.tools.callsPerMinute is at least platform.airlock.replicas, %d, not %d" (.Values.platform.airlock.replicas | int64) ($calls | int64)) }}{{ end -}}
+{{- /* The controller binds it into an int and does not start above 2147483647 or below 1: refuse here, in its words. A values file gives a float64, so check it whole first. */ -}}
+{{- $lent := .Values.platform.lending.maxAirlocks }}
+{{- if not (and (has (kindOf $lent) (list "int64" "float64")) (eq (floor (float64 $lent)) (float64 $lent)) (le (float64 $lent) 2147483647.0)) }}{{ fail "platform.lending.maxAirlocks must be a whole number from 1 to 2147483647" }}{{ end -}}
+{{- if lt (float64 $lent) 1.0 }}{{ fail (printf "platform.lending.maxAirlocks is at least 1, not %d" ($lent | int64)) }}{{ end -}}
 aisolate:
   controller:
     namespace: {{ .Release.Namespace }}
@@ -56,6 +60,8 @@ aisolate:
       runtimeClassName: {{ .Values.platform.airlock.runtimeClassName | quote }}
     tools:
       callsPerMinute: {{ $calls | int64 }}
+    lending:
+      maxAirlocks: {{ $lent | int64 }}
     scheduling:
       nodeSelector: {{ toJson .Values.platform.scheduling.nodeSelector }}
       tolerations: {{ toJson .Values.platform.scheduling.tolerations }}
