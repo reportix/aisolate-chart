@@ -44,6 +44,18 @@ spec:
                     items:
                       type: "string"
                     type: "array"
+                  toolCallers:
+                    items:
+                      type: "string"
+                    type: "array"
+                type: "object"
+              conversations:
+                properties:
+                  keep:
+                    type: "boolean"
+                  retentionDays:
+                    format: "int32"
+                    type: "integer"
                 type: "object"
               dataSources:
                 items:
@@ -122,6 +134,9 @@ spec:
           rule: "size(self.spec.space) > 0"
         - message: "spec.access.callers must name at least one calling client"
           rule: "has(self.spec.access) && size(self.spec.access.callers) > 0"
+        - message: "spec.conversations.retentionDays must be at least 1"
+          rule: "!has(self.spec.conversations) || !has(self.spec.conversations.retentionDays)\
+            \ || self.spec.conversations.retentionDays >= 1"
     served: true
     storage: true
     subresources:

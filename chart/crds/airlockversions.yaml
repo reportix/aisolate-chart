@@ -42,6 +42,24 @@ spec:
                 type: "string"
               description:
                 type: "string"
+              draft:
+                properties:
+                  testers:
+                    items:
+                      type: "string"
+                    type: "array"
+                type: "object"
+              gateway:
+                properties:
+                  models:
+                    items:
+                      type: "string"
+                    type: "array"
+                  onBehalfOf:
+                    items:
+                      type: "string"
+                    type: "array"
+                type: "object"
               jar:
                 properties:
                   digest:
@@ -149,9 +167,19 @@ spec:
             \ starting and ending with a letter or a digit"
           rule: "self.spec.version.matches('^[a-z0-9]([a-z0-9-]{0,29}[a-z0-9])?$')"
         - message: "spec.llm is required"
-          rule: "size(self.spec.llm) > 0"
+          rule: "has(self.spec.gateway) || (has(self.spec.llm) && size(self.spec.llm)\
+            \ > 0)"
         - message: "spec.prompt is required"
-          rule: "size(self.spec.prompt) > 0"
+          rule: "has(self.spec.gateway) || (has(self.spec.prompt) && size(self.spec.prompt)\
+            \ > 0)"
+        - message: "spec.gateway.models needs at least one model"
+          rule: "!has(self.spec.gateway) || (has(self.spec.gateway.models) && size(self.spec.gateway.models)\
+            \ > 0)"
+        - message: "a gateway names no llm, prompt, code or draft"
+          rule: "!has(self.spec.gateway) || (!has(self.spec.llm) && !has(self.spec.prompt)\
+            \ && !has(self.spec.jar) && !has(self.spec.draft))"
+        - message: "spec.draft.testers is required"
+          rule: "!has(self.spec.draft) || has(self.spec.draft.testers)"
     served: true
     storage: true
     subresources:
