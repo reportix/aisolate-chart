@@ -46,6 +46,12 @@
                     "default": [],
                     "items": {}
                 },
+                "lendingServices": {
+                    "type": "array",
+                    "description": "Airlock pod Services (<space>-<airlock>-<version>-airlock) whose lending port, 8082, helm test must find unreachable from a pod that borrows nothing (skipped while absent)",
+                    "default": [],
+                    "items": {}
+                },
                 "ingressService": {
                     "type": "string",
                     "description": "The ingress controller's Service in the platform.egress.ingressFrom namespace, which helm test calls the release through",

@@ -3,7 +3,8 @@
 # helm test: from a pod of the data-plane namespace that is allowed to try, the release answers through the
 # ingress and neither its discovery pods nor a tool server answer directly. The negative checks are the point:
 # they prove the CNI enforces the policy. Before the first Space (discovery pods) or the first aisolate deploy
-# (tool servers) the probes report themselves skipped.
+# (tool servers) the probes report themselves skipped. A lending port, 8082, is probed for each Service named in
+# the lendingServices value: any HTTP answer at all, a 404 included, means a pod that borrows nothing reached it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -74,4 +75,17 @@ spec:
               echo "skipped: $svc not present (no airlock deployed yet)"
             fi
           done
+          {{- if .Values.test.lendingServices }}
+          for svc in {{ range .Values.test.lendingServices }}{{ . }} {{ end }}; do
+            if getent hosts "$svc" >/dev/null 2>&1; then
+              echo "negative: the lending port of $svc must be unreachable from anything but an airlock pod that borrows from its airlock"
+              if curl -s -o /dev/null --max-time 5 "http://$svc:8082/lending/mcp"; then
+                echo "FAIL: $svc answered on its lending port a pod that is no borrowing airlock's: the network policy is not enforced"; exit 1
+              fi
+              echo "ok: lending port of $svc unreachable"
+            else
+              echo "skipped: $svc not present (no airlock deployed yet)"
+            fi
+          done
+          {{- end }}
           echo "reachability checks passed"
