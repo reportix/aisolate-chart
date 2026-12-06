@@ -170,11 +170,6 @@ genv() { echo "$1" | yq -N 'select(.kind == "Deployment" and .metadata.name == "
 gwv=$(render_with --values "$values/full.yaml" --set-json platform.gateway.maxRequestBytes=5000000 --set-json platform.gateway.maxAnswerBytes=2147483647 --set-json platform.gateway.auditBufferBytes=1048576)
 [ "$(gw "$gwv" maxRequestBytes)" = 5000000 ] && [ "$(genv "$gwv" MAX_REQUEST_BYTES)" = 5000000 ] || fail "platform.gateway.maxRequestBytes does not reach the controller and the backend as 5000000: an integer binds, 5e+06 does not"
 [ "$(gw "$gwv" maxAnswerBytes)" = 2147483647 ] && [ "$(genv "$gwv" MAX_ANSWER_BYTES)" = 2147483647 ] && [ "$(gw "$gwv" auditBufferBytes)" = 1048576 ] || fail "the gateway's limits at their bounds do not reach the controller and the backend"
-# The lending limit reaches the controller's settings and the backend as the same whole number.
-lenv() { echo "$1" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "AISOLATE_LENDING_MAX_AIRLOCKS") | .value'; }
-lend3=$(render_with --values "$values/full.yaml" --set platform.lending.maxAirlocks=3)
-[ "$(lenv "$full")" = 8 ] && [ "$(echo "$full" | settings | yq '.aisolate.controller.lending.maxAirlocks')" = 8 ] || fail "the backend does not carry platform.lending.maxAirlocks (8 by default) as the controller does"
-[ "$(lenv "$lend3")" = 3 ] && [ "$(echo "$lend3" | settings | yq '.aisolate.controller.lending.maxAirlocks')" = 3 ] || fail "platform.lending.maxAirlocks=3 does not reach the controller and the backend as 3"
 for g in maxRequestBytes:1 maxAnswerBytes:1 auditBufferBytes:1048576; do
   gk=platform.gateway.${g%:*}; gmin=${g#*:}
   for bad in "$gk=$((gmin - 1))" "$gk=2147483648" "$gk=1.5" "$gk=null"; do
@@ -543,6 +538,11 @@ refuse "/platform/tools/callsPerMinute" --set platform.tools.callsPerMinute=many
 [ "$(render_with --values "$values/headless.yaml" --set platform.airlock.replicas=3 --set platform.tools.callsPerMinute=3 | settings | yq -N '.aisolate.controller.tools.callsPerMinute')" = 3 ] || fail "a limit equal to platform.airlock.replicas is refused"
 
 echo "lending: the controller's settings carry platform.lending.maxAirlocks at its default; one that is not a whole number from 1 to 2147483647 is refused, below 1 with the controller's own words"
+benv() { echo "$1" | yq -N 'select(.kind == "Deployment" and .metadata.name == "backend") | .spec.template.spec.containers[].env[]? | select(.name == "'"$2"'") | .value'; }
+lend3=$(render_with --values "$values/full.yaml" --set platform.lending.maxAirlocks=3)
+# The backend holds the limit the controller does: a drift between them fails here.
+[ "$(benv "$full" AISOLATE_LENDING_MAX_AIRLOCKS)" = 8 ] && [ "$(echo "$full" | settings | yq '.aisolate.controller.lending.maxAirlocks')" = 8 ] || fail "the backend does not carry platform.lending.maxAirlocks (8 by default) as the controller does"
+[ "$(benv "$lend3" AISOLATE_LENDING_MAX_AIRLOCKS)" = 3 ] && [ "$(echo "$lend3" | settings | yq '.aisolate.controller.lending.maxAirlocks')" = 3 ] || fail "platform.lending.maxAirlocks=3 does not reach the controller and the backend as 3"
 [ "$(echo "$prod" | settings | yq -N '.aisolate.controller.lending.maxAirlocks')" = 8 ] || fail "the controller's settings do not carry lending.maxAirlocks at 8: $(echo "$prod" | settings | yq -N '.aisolate.controller.lending')"
 [ "$(render_with --values "$values/headless.yaml" --set platform.lending.maxAirlocks=3 | settings | yq -N '.aisolate.controller.lending.maxAirlocks')" = 3 ] || fail "platform.lending.maxAirlocks=3 does not reach the controller's settings"
 refuse "platform.lending.maxAirlocks is at least 1, not 0" --set platform.lending.maxAirlocks=0
