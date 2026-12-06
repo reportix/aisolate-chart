@@ -255,7 +255,7 @@
                     "properties": {
                         "maxAirlocks": {
                             "type": "number",
-                            "description": "From how many airlocks one version may borrow tools; a whole number from 1 to 2147483647, or the chart refuses it",
+                            "description": "From how many airlocks one version may borrow tools; the controller and the backend both read it; a whole number from 1 to 2147483647, or the chart refuses it",
                             "default": 8
                         }
                     }

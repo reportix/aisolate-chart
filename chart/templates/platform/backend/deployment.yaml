@@ -166,6 +166,9 @@ spec:
               value: {{ .Values.platform.conversations.retentionDays | int64 | quote }}
             - name: AISOLATE_CONVERSATIONS_MAX_RETENTION_DAYS
               value: {{ .Values.platform.conversations.maxRetentionDays | int64 | quote }}
+            {{- /* The controller's settings validate it, headless included, where this Deployment is not rendered: the render stops there on a value the backend would refuse. */}}
+            - name: AISOLATE_LENDING_MAX_AIRLOCKS
+              value: {{ .Values.platform.lending.maxAirlocks | int64 | quote }}
             - name: AISOLATE_CONVERSATIONS_MAX_EXCHANGES
               value: {{ .Values.platform.conversations.maxExchanges | int64 | quote }}
             - name: AISOLATE_CONVERSATIONS_MAX_PER_PERSON
