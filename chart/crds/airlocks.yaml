@@ -72,6 +72,24 @@ spec:
                 type: "string"
               displayName:
                 type: "string"
+              lending:
+                properties:
+                  to:
+                    items:
+                      properties:
+                        airlock:
+                          type: "string"
+                        space:
+                          type: "string"
+                        tools:
+                          items:
+                            type: "string"
+                          type: "array"
+                      type: "object"
+                    type: "array"
+                  version:
+                    type: "string"
+                type: "object"
               llms:
                 items:
                   properties:
@@ -137,6 +155,10 @@ spec:
         - message: "spec.conversations.retentionDays must be at least 1"
           rule: "!has(self.spec.conversations) || !has(self.spec.conversations.retentionDays)\
             \ || self.spec.conversations.retentionDays >= 1"
+        - message: "spec.lending.version is required"
+          rule: "!has(self.spec.lending) || !has(self.spec.lending.to) || size(self.spec.lending.to)\
+            \ == 0 || (has(self.spec.lending.version) && size(self.spec.lending.version)\
+            \ > 0)"
     served: true
     storage: true
     subresources:
