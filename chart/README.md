@@ -129,7 +129,7 @@ controller only hands each pod the figure and the pod count. The figure is a who
 
 A version may borrow tools from other airlocks, from at most `platform.lending.maxAirlocks` of them (8 by default); the controller
 reads the figure from its settings and refuses to start below 1, and the backend reads it as `AISOLATE_LENDING_MAX_AIRLOCKS` to
-refuse a deploy past it. The figure is a whole number from 1 to 2147483647, or the chart
+refuse a deploy, and a version saved in the AIsolate UI, past it. The figure is a whole number from 1 to 2147483647, or the chart
 refuses it.
 
 ## Observability
