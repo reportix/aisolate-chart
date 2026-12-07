@@ -180,6 +180,9 @@ spec:
               value: {{ .Values.platform.builder.idleDays | int64 | quote }}
             - name: AISOLATE_BUILDER_MAX_PROMPT_CHARS
               value: {{ .Values.platform.builder.maxPromptChars | int64 | quote }}
+            {{- /* The controller's settings validate it, headless included, where this Deployment is not rendered: the render stops there on a value the backend would refuse. */}}
+            - name: AISOLATE_LENDING_MAX_AIRLOCKS
+              value: {{ .Values.platform.lending.maxAirlocks | int64 | quote }}
             {{- with .Values.platform.backend.maxArtifactSize }}
             - name: AISOLATE_MAX_ARTIFACT_SIZE
               value: {{ . | quote }}

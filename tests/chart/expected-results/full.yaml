@@ -781,6 +781,8 @@ spec:
               value: "7"
             - name: AISOLATE_BUILDER_MAX_PROMPT_CHARS
               value: "8000"
+            - name: AISOLATE_LENDING_MAX_AIRLOCKS
+              value: "8"
             - name: AISOLATE_MAX_ARTIFACT_SIZE
               value: "500MB"
             - name: AISOLATE_TRACING_QUERY_URL
