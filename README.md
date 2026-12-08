@@ -68,7 +68,9 @@ at `/lending/mcp`, a 404 included, fails the test, since only the airlock pods t
   the Ingresses the controller renders) and `annotations` (cert-manager). With the UI also `platform.frontend.host` and `platform.backend.host`: the
   UI calls the backend on that host and signs in at the issuer the backend validates the operators by, and a built version's
   **Try it** opens the chart's chat (`platform.chat.enabled`) or `platform.frontend.chatUrl`; the chat calls the release on
-  `publicUrl`. On an `http://` `publicUrl` the UI and the chat accept `http://` addresses; on `https://`, none.
+  `publicUrl`. On an `http://` `publicUrl` the UI and the chat accept `http://` addresses; on `https://`, none, and the chart
+  refuses to render an `http://` `platform.frontend.traceUrl`, `chatUrl`, `docsUrl` or `sourceUrl` rather than start a UI
+  that refuses it.
 - **A node pool**, `platform.scheduling`: node labels and tolerations for every pod of the release, the controller's included.
 - **Keys, where the chart is rendered without cluster access** (Argo CD, `helm template`): set
   `persistence.postgres.existingSecret`, `platform.audit.existingSecret`, `platform.credentials.existingSecret` and

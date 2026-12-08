@@ -2,6 +2,13 @@
 {{- /* The AIsolate UI reads its addresses from the pod's environment at start. The backend's URL and the issuer take no value of
      their own: each is what the chart already serves or trusts, and a second place to set it could only disagree. */}}
 {{- $scheme := include "aisolate.scheme" . }}
+{{- /* The UI refuses an http: link at start unless AISOLATE_UI_ALLOW_HTTP, which an https:// release does not set: refused
+     here, a mistaken link is a render error instead of a pod that never becomes ready. */}}
+{{- if eq $scheme "https" }}
+{{- range $key, $link := dict "traceUrl" .Values.platform.frontend.traceUrl "chatUrl" .Values.platform.frontend.chatUrl "docsUrl" .Values.platform.frontend.docsUrl "sourceUrl" .Values.platform.frontend.sourceUrl }}
+{{- if hasPrefix "http://" ($link | toString | trim | lower) }}{{ fail (printf "platform.frontend.%s must be an https: URL on an https: release (the AIsolate UI refuses http: links there)" $key) }}{{ end }}
+{{- end }}
+{{- end }}
 {{- $env := list
     (dict "name" "AISOLATE_UI_BACKEND_URL" "value" (printf "%s://%s" $scheme .Values.platform.backend.host))
     (dict "name" "AISOLATE_UI_OIDC_AUTHORITY" "value" (include "aisolate.identity.operators.issuer" .))

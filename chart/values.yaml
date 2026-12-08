@@ -415,13 +415,13 @@ platform:
     host: ui.aisolate.example.com
     ## @param platform.frontend.oidcClientId The AIsolate UI's client at the operators' identity provider (AISOLATE_UI_OIDC_CLIENT_ID)
     oidcClientId: aisolate-ui
-    ## @param platform.frontend.traceUrl A trace viewer's address with {trace_id} in it, for an audit event's View trace; empty: no link
+    ## @param platform.frontend.traceUrl A trace viewer's address with {trace_id} in it, for an audit event's View trace, https: on an https: release; empty: no link
     traceUrl: ""
-    ## @param platform.frontend.chatUrl Where a built version's Try it opens; empty: the chart's chat (platform.chat.enabled), else a row offers its endpoint to copy
+    ## @param platform.frontend.chatUrl Where a built version's Try it opens, https: on an https: release; empty: the chart's chat (platform.chat.enabled), else a row offers its endpoint to copy
     chatUrl: ""
-    ## @param platform.frontend.docsUrl The Help menu's Documentation; empty: the docs on aisolate.ai
+    ## @param platform.frontend.docsUrl The Help menu's Documentation, https: on an https: release; empty: the docs on aisolate.ai
     docsUrl: ""
-    ## @param platform.frontend.sourceUrl The Help menu's Source (AGPL-3.0 section 13); empty: AIsolate's repository; a fork's install names its own
+    ## @param platform.frontend.sourceUrl The Help menu's Source (AGPL-3.0 section 13), https: on an https: release; empty: AIsolate's repository; a fork's install names its own
     sourceUrl: ""
     image:
       ## @param platform.frontend.image.registry AIsolate UI image registry; the default is the public one, whose image the chart pins by tag
