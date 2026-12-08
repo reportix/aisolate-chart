@@ -13,8 +13,8 @@ sources:
 - https://github.com/reportix/aisolate
 annotations:
   artifacthub.io/license: AGPL-3.0-only
-version: 0.2.28
-appVersion: "0.1.58"
+version: 0.2.29
+appVersion: "0.1.59"
 kubeVersion: ">=1.29.0-0"
 keywords: [
   aisolate,
