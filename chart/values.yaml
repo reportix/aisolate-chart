@@ -77,7 +77,7 @@ platform:
     replicas: 1
     ## @param platform.airlock.runtimeClassName RuntimeClass of every pod the controller renders (airlock, MCP server, discovery); empty: the cluster's default
     runtimeClassName: ""
-    ## @param platform.airlock.corsAllowedOrigins Browser origins the airlock pods answer, e.g. the chat's (with platform.chat.enabled, the origin of platform.chat.host)
+    ## @param platform.airlock.corsAllowedOrigins Browser origins the airlock pods answer, comma-separated; with platform.chat.enabled the chart adds the chat's origin itself, so list the other browser clients' here
     corsAllowedOrigins: ""
     ## @param platform.airlock.resources [object] Requests and limits of every airlock and discovery pod (cpu, memory, ephemeral-storage: the fetched code lands in /tmp, at most 2Gi): one airlock's code or load must not starve its node
     resources:
@@ -441,7 +441,7 @@ platform:
   chat:
     ## @param platform.chat.enabled Install the AIsolate chat, the sample client, on its own host, with or without the AIsolate UI
     enabled: false
-    ## @param platform.chat.host The chat's host; add its origin to platform.airlock.corsAllowedOrigins
+    ## @param platform.chat.host The chat's host; the chart adds its origin to the browser origins the airlock pods answer (platform.airlock.corsAllowedOrigins)
     host: chat.aisolate.example.com
     ## @param platform.chat.airlockId The airlock the chat preselects; empty: the person picks one
     airlockId: ""

@@ -189,7 +189,7 @@
                         },
                         "corsAllowedOrigins": {
                             "type": "string",
-                            "description": "Browser origins the airlock pods answer, e.g. the chat's (with platform.chat.enabled, the origin of platform.chat.host)",
+                            "description": "Browser origins the airlock pods answer, comma-separated; with platform.chat.enabled the chart adds the chat's origin itself, so list the other browser clients' here",
                             "default": ""
                         },
                         "resources": {
@@ -873,7 +873,7 @@
                         },
                         "host": {
                             "type": "string",
-                            "description": "The chat's host; add its origin to platform.airlock.corsAllowedOrigins",
+                            "description": "The chat's host; the chart adds its origin to the browser origins the airlock pods answer (platform.airlock.corsAllowedOrigins)",
                             "default": "chat.aisolate.example.com"
                         },
                         "airlockId": {

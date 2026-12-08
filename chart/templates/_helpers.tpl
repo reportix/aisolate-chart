@@ -125,6 +125,22 @@ port: 8080
 {{- (urlParse .Values.platform.ingress.publicUrl).scheme -}}
 {{- end -}}
 
+{{/* The browser origins the airlock pods answer: platform.airlock.corsAllowedOrigins, a comma-separated list, as set; with the
+     chart's chat, its entries in their order and the chat's origin last, since its page calls discovery and the airlocks from
+     there. Entries are compared trimmed, as the pods read them, so a listed chat's origin is not added twice. */}}
+{{- define "aisolate.airlock.corsAllowedOrigins" -}}
+{{- $listed := .Values.platform.airlock.corsAllowedOrigins | default "" -}}
+{{- if .Values.platform.chat.enabled -}}
+{{- $origins := list -}}
+{{- range splitList "," $listed }}{{ with trim . }}{{ $origins = append $origins . }}{{ end }}{{ end -}}
+{{- $chat := printf "%s://%s" (include "aisolate.scheme" .) .Values.platform.chat.host -}}
+{{- if not (has $chat $origins) }}{{ $origins = append $origins $chat }}{{ end -}}
+{{- join "," $origins -}}
+{{- else -}}
+{{- $listed -}}
+{{- end -}}
+{{- end -}}
+
 {{/* The restricted Pod Security Standard, for every AIsolate container. */}}
 {{- define "aisolate.containerSecurity" -}}
 allowPrivilegeEscalation: false

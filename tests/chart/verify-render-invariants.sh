@@ -420,6 +420,24 @@ plain_links=$(render_with --values "$values/full.yaml" --set platform.ingress.pu
 [ "$(ui_set "$plain_links")$(echo "$plain_links" | webenv ui AISOLATE_UI_CHAT_URL)" = "aisolate-ui http://trace.example.com/trace/{trace_id} http://docs.example.com http://git.example.com/aisolate http://chat.elsewhere.example.com" ] \
   || fail "on an http:// release the AIsolate UI does not take http:// links: $(ui_set "$plain_links")$(echo "$plain_links" | webenv ui AISOLATE_UI_CHAT_URL)"
 
+echo "the airlock pods' browser origins: platform.airlock.corsAllowedOrigins as set without the chat; with it, its entries in their order and the chat's origin on the release's scheme last, once"
+# The chat's page calls discovery, /v1/airlocks and each airlock's endpoint from its own origin: an install that sets only the
+# hosts must answer it, and an installer who listed it already must not get it twice.
+origins() { settings | yq -N '.aisolate.controller.corsAllowedOrigins'; }
+listed=' https://chat.example.com , https://a.example.com,'
+printf 'platform:\n  airlock:\n    corsAllowedOrigins: "%s"\n' "$listed" > "$TMPDIR_INV/listed.yaml"
+printf 'platform:\n  airlock:\n    corsAllowedOrigins: https://a.example.com\n' > "$TMPDIR_INV/other.yaml"
+[ "$(echo "$prod" | origins)" = "" ] || fail "without the chat the airlock pods answer origins nobody listed: '$(echo "$prod" | origins)'"
+o=$(render_with --values "$values/headless.yaml" --values "$TMPDIR_INV/listed.yaml" | origins)
+[ "$o" = "$listed" ] || fail "without the chat the airlock pods do not answer platform.airlock.corsAllowedOrigins as set: '$o'"
+[ "$(echo "$full" | origins)" = https://chat.example.com ] || fail "the airlock pods do not answer the chart's chat: '$(echo "$full" | origins)'"
+[ "$(echo "$chat_alone" | origins)" = https://chat.aisolate.example.com ] || fail "without the UI the airlock pods do not answer the chart's chat: '$(echo "$chat_alone" | origins)'"
+[ "$(echo "$plain" | origins)" = http://chat.example.com ] || fail "on an http:// release the airlock pods do not answer the chat on http://: '$(echo "$plain" | origins)'"
+o=$(render_with --values "$values/full.yaml" --values "$TMPDIR_INV/other.yaml" | origins)
+[ "$o" = https://a.example.com,https://chat.example.com ] || fail "the chat's origin does not follow the listed ones: '$o'"
+o=$(render_with --values "$values/full.yaml" --values "$TMPDIR_INV/listed.yaml" | origins)
+[ "$o" = https://chat.example.com,https://a.example.com ] || fail "a listed chat's origin comes twice, or a listed one is lost or moved: '$o'"
+
 echo "images: a digest that is not sha256: and 64 hex digits, a tag without allowTags and an open or half-named egress peer are refused; global.imageRegistry reaches every image"
 err=$(render_with --values "$values/headless.yaml" --set platform.controller.image.digest=sha256:aa 2>&1 >/dev/null) && fail "the chart rendered a short digest"
 echo "$err" | grep -q "is not sha256: and 64 hex digits" || fail "the render failed, but not on the digest format: $err"

@@ -65,7 +65,7 @@ aisolate:
     scheduling:
       nodeSelector: {{ toJson .Values.platform.scheduling.nodeSelector }}
       tolerations: {{ toJson .Values.platform.scheduling.tolerations }}
-    corsAllowedOrigins: {{ .Values.platform.airlock.corsAllowedOrigins | quote }}
+    corsAllowedOrigins: {{ include "aisolate.airlock.corsAllowedOrigins" . | quote }}
     observability:
       otlpEndpoint: {{ .Values.platform.observability.otlpEndpoint | quote }}
     {{- /* No backend headless: the airlock pods keep their stdout lines alone, no airlock's code can be fetched, and an airlock that keeps conversations keeps them in its pod's memory. */}}
