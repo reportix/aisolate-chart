@@ -50,7 +50,9 @@ at `/lending/mcp`, a 404 included, fails the test, since only the airlock pods t
   your hosts. An install that built its own drops `platform.frontend.image` and `platform.chat.image` from its values and moves
   what was a build argument to `platform.frontend` (`oidcClientId`, `traceUrl`, `chatUrl`, `docsUrl`, `sourceUrl`) and
   `platform.chat.airlockId`; an image built from AIsolate 0.1.58 or older keeps the addresses it was built with. The
-  airlock and the tool server come twice, Java and Python (`platform.airlock`, `platform.toolServer`,
+  UI's and the chat's `registry` was empty and is now `docker-public.sonatype.reportix.com`: an install that left it
+  empty and named its own registry in `repository`, or loads its images locally, sets `registry: ""` or names its
+  registry in `registry`. The airlock and the tool server come twice, Java and Python (`platform.airlock`, `platform.toolServer`,
   `platform.airlockPython`, `platform.toolServerPython`): the controller runs an airlock on the pair of its code's language.
   `allowTags: false` makes every AIsolate image need its digest. For a private registry, `global.imageRegistry` reaches every image, the controller's pods
   included, and `global.imagePullSecrets` the chart's own pods; the airlock and tool server pods run as the namespace's `default`
