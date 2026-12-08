@@ -12,8 +12,13 @@ and the namespace's policies. How to install it and which values to set: the
   wins).
 - `platform.chat.enabled`: the AIsolate chat, the sample client, on `platform.chat.host`, with or without the UI. It reads the
   release's URL from the pod's environment at start, which the chart sets to `platform.ingress.publicUrl`. The browser calls
-  the airlocks from the chat's origin, so the chart adds it to the origins the airlock pods answer, after those of
-  `platform.airlock.corsAllowedOrigins` and once.
+  the airlocks from the chat's origin, so the chart adds it once to the origins the airlock pods answer, after those of
+  `platform.airlock.corsAllowedOrigins`.
+
+  **Upgrading to 0.2.28 and later.** With the chat, the origins the airlock pods answer gain the chat's, so the upgrade
+  restarts each version's airlock pods and the discovery pods once. Where `platform.airlock.corsAllowedOrigins` was empty, the
+  Python airlock pods answered every browser origin and the Java ones none; both now answer the chat's alone. A browser client
+  of your own that calls an airlock from another origin goes in `platform.airlock.corsAllowedOrigins`.
 - `platform.keycloak.enabled`: a Keycloak of the chart's own on `platform.keycloak.host`, a demo and trial identity provider for
   evaluation installs, with the two realms AIsolate needs: `platform.keycloak.realms.operators` (default `aisolate`: the AIsolate
   UI and the CLI sign in there; realm roles `aisolate-admin`, `aisolate-auditor` and `aisolate-audit-approver`) and
