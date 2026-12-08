@@ -1,3 +1,19 @@
 {{- if not .Values.headless }}
-{{ include "aisolate.web" (dict "name" "ui" "replicas" 1 "image" .Values.platform.frontend.image "resources" .Values.platform.frontend.resources "cache" "/app/apps/frontend/.next/cache" "context" $) }}
+{{- /* The AIsolate UI reads its addresses from the pod's environment at start. The backend's URL and the issuer take no value of
+     their own: each is what the chart already serves or trusts, and a second place to set it could only disagree. */}}
+{{- $scheme := include "aisolate.scheme" . }}
+{{- $env := list
+    (dict "name" "AISOLATE_UI_BACKEND_URL" "value" (printf "%s://%s" $scheme .Values.platform.backend.host))
+    (dict "name" "AISOLATE_UI_OIDC_AUTHORITY" "value" (include "aisolate.identity.operators.issuer" .))
+    (dict "name" "AISOLATE_UI_OIDC_CLIENT_ID" "value" .Values.platform.frontend.oidcClientId) }}
+{{- with .Values.platform.frontend.traceUrl }}{{ $env = append $env (dict "name" "AISOLATE_UI_TRACE_URL" "value" .) }}{{ end }}
+{{- with .Values.platform.frontend.docsUrl }}{{ $env = append $env (dict "name" "AISOLATE_UI_DOCS_URL" "value" .) }}{{ end }}
+{{- with .Values.platform.frontend.sourceUrl }}{{ $env = append $env (dict "name" "AISOLATE_UI_SOURCE_URL" "value" .) }}{{ end }}
+{{- if .Values.platform.frontend.chatUrl }}
+{{- $env = append $env (dict "name" "AISOLATE_UI_CHAT_URL" "value" .Values.platform.frontend.chatUrl) }}
+{{- else if .Values.platform.chat.enabled }}
+{{- $env = append $env (dict "name" "AISOLATE_UI_CHAT_URL" "value" (printf "%s://%s" $scheme .Values.platform.chat.host)) }}
+{{- end }}
+{{- if eq $scheme "http" }}{{ $env = append $env (dict "name" "AISOLATE_UI_ALLOW_HTTP" "value" "true") }}{{ end }}
+{{ include "aisolate.web" (dict "name" "ui" "replicas" 1 "image" .Values.platform.frontend.image "resources" .Values.platform.frontend.resources "env" $env "cache" "/app/apps/frontend/.next/cache" "context" $) }}
 {{- end }}

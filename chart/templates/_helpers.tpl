@@ -89,6 +89,12 @@ port: 8080
 {{- if .Values.platform.identity.operators.issuerUri }}{{ .Values.platform.identity.operators.issuerUri }}
 {{- else if .Values.platform.keycloak.enabled }}{{ include "aisolate.keycloakRealm" (dict "realm" .Values.platform.keycloak.realms.operators.name "context" $) }}{{ end -}}
 {{- end -}}
+{{/* The issuer of the operators' tokens: the operators' provider's when it has one of its own, else the shared provider's. The
+     backend validates the operators' tokens by it and the AIsolate UI signs in at it, from this one place, so the two never
+     differ. */}}
+{{- define "aisolate.identity.operators.issuer" -}}
+{{- include "aisolate.identity.operators.issuerUri" . | default (include "aisolate.identity.issuerUri" .) -}}
+{{- end -}}
 {{/* The backend's keys: the operators' provider's when it has one of its own, else the shared provider's. */}}
 {{- define "aisolate.identity.operators.jwkSetUri" -}}
 {{- if .Values.platform.identity.operators.issuerUri }}{{ .Values.platform.identity.operators.jwkSetUri }}
@@ -247,7 +253,8 @@ spec:
       storage: {{ .size | quote }}
 {{- end -}}
 
-{{/* A Next.js pod behind an Ingress on 3000 with no ServiceAccount token: the AIsolate UI and the sample chat. */}}
+{{/* A Next.js pod behind an Ingress on 3000 with no ServiceAccount token: the AIsolate UI and the sample chat. .env, a list of
+     {name, value}: the addresses the image reads from the pod's environment at start. */}}
 {{- define "aisolate.web" -}}
 apiVersion: apps/v1
 kind: Deployment
@@ -280,6 +287,13 @@ spec:
         - name: {{ .name }}
           image: {{ include "aisolate.image" (dict "imageRoot" .image "context" .context) }}
           imagePullPolicy: {{ .image.pullPolicy }}
+          {{- with .env }}
+          env:
+            {{- range . }}
+            - name: {{ .name }}
+              value: {{ .value | quote }}
+            {{- end }}
+          {{- end }}
           ports:
             - name: http
               containerPort: 3000

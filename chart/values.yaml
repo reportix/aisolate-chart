@@ -413,13 +413,23 @@ platform:
   frontend:
     ## @param platform.frontend.host AIsolate UI host (headless=false)
     host: ui.aisolate.example.com
+    ## @param platform.frontend.oidcClientId The AIsolate UI's client at the operators' identity provider (AISOLATE_UI_OIDC_CLIENT_ID)
+    oidcClientId: aisolate-ui
+    ## @param platform.frontend.traceUrl A trace viewer's address with {trace_id} in it, for an audit event's View trace; empty: no link
+    traceUrl: ""
+    ## @param platform.frontend.chatUrl Where a built version's Try it opens; empty: the chart's chat (platform.chat.enabled), else a row offers its endpoint to copy
+    chatUrl: ""
+    ## @param platform.frontend.docsUrl The Help menu's Documentation; empty: the docs on aisolate.ai
+    docsUrl: ""
+    ## @param platform.frontend.sourceUrl The Help menu's Source (AGPL-3.0 section 13); empty: AIsolate's repository; a fork's install names its own
+    sourceUrl: ""
     image:
-      ## @param platform.frontend.image.registry AIsolate UI image registry, empty until the UI image is published: for the image you build for your hosts, set its registry and its digest
-      registry: ""
-      ## @param platform.frontend.image.repository AIsolate UI image repository; the image carries the backend's URL and the operators' identity provider from its build (NEXT_PUBLIC_AISOLATE_URL, NEXT_PUBLIC_OIDC_AUTHORITY)
+      ## @param platform.frontend.image.registry AIsolate UI image registry; the default is the public one, whose image the chart pins by tag
+      registry: docker-public.sonatype.reportix.com
+      ## @param platform.frontend.image.repository AIsolate UI image repository: the image reads the backend's URL and the operators' identity provider from the pod's environment at start, which the chart sets
       repository: aisolate/ui
-      ## @param platform.frontend.image.tag AIsolate UI image tag, used only with allowTags; empty: the chart's appVersion
-      tag: ""
+      ## @param platform.frontend.image.tag AIsolate UI image tag: the deploy flow keeps it at AIsolate's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
+      tag: "0.1.58"
       ## @param platform.frontend.image.digest AIsolate UI image digest (sha256:…), optional; wins over the tag
       digest: ""
       ## @param platform.frontend.image.pullPolicy AIsolate UI image pull policy
@@ -433,13 +443,15 @@ platform:
     enabled: false
     ## @param platform.chat.host The chat's host; add its origin to platform.airlock.corsAllowedOrigins
     host: chat.aisolate.example.com
+    ## @param platform.chat.airlockId The airlock the chat preselects; empty: the person picks one
+    airlockId: ""
     image:
-      ## @param platform.chat.image.registry Chat image registry, empty until the chat image is published: for the image you build for its host, set its registry and its digest
-      registry: ""
-      ## @param platform.chat.image.repository Chat image repository; the image carries the release's URL from its build (NEXT_PUBLIC_AISOLATE_URL, a build arg of its Dockerfile)
+      ## @param platform.chat.image.registry Chat image registry; the default is the public one, whose image the chart pins by tag
+      registry: docker-public.sonatype.reportix.com
+      ## @param platform.chat.image.repository Chat image repository: the image reads the release's URL from the pod's environment at start, which the chart sets
       repository: aisolate/chat
-      ## @param platform.chat.image.tag Chat image tag, used only with allowTags; empty: the chart's appVersion
-      tag: ""
+      ## @param platform.chat.image.tag Chat image tag: the deploy flow keeps it at AIsolate's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
+      tag: "0.1.58"
       ## @param platform.chat.image.digest Chat image digest (sha256:…), optional; wins over the tag
       digest: ""
       ## @param platform.chat.image.pullPolicy Chat image pull policy

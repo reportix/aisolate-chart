@@ -1,7 +1,7 @@
 # test_render checks the chart on every push. Reportix's release component publishes it:
 # every commit on main to helm-internal as <version>-<sha10>, a bare semver tag X.Y.Z equal to Chart.yaml's
 # version to the world-readable helm-public after verify-release; verify-version makes every branch bump the
-# version. The chart deploy/release flow: aisolate/aisolate's release-deploy lands the seven image tags on the
+# version. The chart deploy/release flow: aisolate/aisolate's release-deploy lands the nine image tags on the
 # bot branch next (gate-exempt), chart-prepare-release promotes them to docker-public, chart_image_gate fails a
 # tag whose values still name an image the public channel lacks.
 include:

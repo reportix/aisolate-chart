@@ -1,5 +1,8 @@
 {{- if .Values.platform.chat.enabled }}
 # The AIsolate chat, the sample client: it reaches the airlock pods through the release host, as a customer's
-# chat would. The image carries that URL from its build (NEXT_PUBLIC_AISOLATE_URL).
-{{ include "aisolate.web" (dict "name" "chat" "replicas" .Values.platform.chat.replicas "image" .Values.platform.chat.image "resources" .Values.platform.chat.resources "hostAliases" .Values.platform.chat.hostAliases "cache" "/app/apps/chat/.next/cache" "context" $) }}
+# chat would. It reads that URL from the pod's environment at start (AISOLATE_CHAT_RELEASE_URL).
+{{- $env := list (dict "name" "AISOLATE_CHAT_RELEASE_URL" "value" .Values.platform.ingress.publicUrl) }}
+{{- with .Values.platform.chat.airlockId }}{{ $env = append $env (dict "name" "AISOLATE_CHAT_AIRLOCK_ID" "value" .) }}{{ end }}
+{{- if eq (include "aisolate.scheme" .) "http" }}{{ $env = append $env (dict "name" "AISOLATE_CHAT_ALLOW_HTTP" "value" "true") }}{{ end }}
+{{ include "aisolate.web" (dict "name" "chat" "replicas" .Values.platform.chat.replicas "image" .Values.platform.chat.image "resources" .Values.platform.chat.resources "hostAliases" .Values.platform.chat.hostAliases "env" $env "cache" "/app/apps/chat/.next/cache" "context" $) }}
 {{- end }}

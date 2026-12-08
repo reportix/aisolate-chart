@@ -798,24 +798,49 @@
                             "description": "AIsolate UI host (headless=false)",
                             "default": "ui.aisolate.example.com"
                         },
+                        "oidcClientId": {
+                            "type": "string",
+                            "description": "The AIsolate UI's client at the operators' identity provider (AISOLATE_UI_OIDC_CLIENT_ID)",
+                            "default": "aisolate-ui"
+                        },
+                        "traceUrl": {
+                            "type": "string",
+                            "description": "A trace viewer's address with {trace_id} in it, for an audit event's View trace; empty: no link",
+                            "default": ""
+                        },
+                        "chatUrl": {
+                            "type": "string",
+                            "description": "Where a built version's Try it opens; empty: the chart's chat (platform.chat.enabled), else a row offers its endpoint to copy",
+                            "default": ""
+                        },
+                        "docsUrl": {
+                            "type": "string",
+                            "description": "The Help menu's Documentation; empty: the docs on aisolate.ai",
+                            "default": ""
+                        },
+                        "sourceUrl": {
+                            "type": "string",
+                            "description": "The Help menu's Source (AGPL-3.0 section 13); empty: AIsolate's repository; a fork's install names its own",
+                            "default": ""
+                        },
                         "image": {
                             "type": "object",
                             "additionalProperties": false,
                             "properties": {
                                 "registry": {
                                     "type": "string",
-                                    "description": "AIsolate UI image registry, empty until the UI image is published: for the image you build for your hosts, set its registry and its digest",
-                                    "default": ""
+                                    "description": "AIsolate UI image registry; the default is the public one, whose image the chart pins by tag",
+                                    "default": "docker-public.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
-                                    "description": "AIsolate UI image repository; the image carries the backend's URL and the operators' identity provider from its build (NEXT_PUBLIC_AISOLATE_URL, NEXT_PUBLIC_OIDC_AUTHORITY)",
+                                    "description": "AIsolate UI image repository: the image reads the backend's URL and the operators' identity provider from the pod's environment at start, which the chart sets",
                                     "default": "aisolate/ui"
                                 },
                                 "tag": {
                                     "type": "string",
-                                    "description": "AIsolate UI image tag, used only with allowTags; empty: the chart's appVersion",
-                                    "default": ""
+                                    "description": "AIsolate UI image tag: the deploy flow keeps it at AIsolate's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
+                                    "default": "0.1.58"
                                 },
                                 "digest": {
                                     "type": "string",
@@ -851,24 +876,29 @@
                             "description": "The chat's host; add its origin to platform.airlock.corsAllowedOrigins",
                             "default": "chat.aisolate.example.com"
                         },
+                        "airlockId": {
+                            "type": "string",
+                            "description": "The airlock the chat preselects; empty: the person picks one",
+                            "default": ""
+                        },
                         "image": {
                             "type": "object",
                             "additionalProperties": false,
                             "properties": {
                                 "registry": {
                                     "type": "string",
-                                    "description": "Chat image registry, empty until the chat image is published: for the image you build for its host, set its registry and its digest",
-                                    "default": ""
+                                    "description": "Chat image registry; the default is the public one, whose image the chart pins by tag",
+                                    "default": "docker-public.sonatype.reportix.com"
                                 },
                                 "repository": {
                                     "type": "string",
-                                    "description": "Chat image repository; the image carries the release's URL from its build (NEXT_PUBLIC_AISOLATE_URL, a build arg of its Dockerfile)",
+                                    "description": "Chat image repository: the image reads the release's URL from the pod's environment at start, which the chart sets",
                                     "default": "aisolate/chat"
                                 },
                                 "tag": {
                                     "type": "string",
-                                    "description": "Chat image tag, used only with allowTags; empty: the chart's appVersion",
-                                    "default": ""
+                                    "description": "Chat image tag: the deploy flow keeps it at AIsolate's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version",
+                                    "default": "0.1.58"
                                 },
                                 "digest": {
                                     "type": "string",

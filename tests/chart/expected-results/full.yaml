@@ -863,8 +863,11 @@ spec:
           type: RuntimeDefault
       containers:
         - name: chat
-          image: aisolate/chat@sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+          image: docker-public.sonatype.reportix.com/aisolate/chat@sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
           imagePullPolicy: IfNotPresent
+          env:
+            - name: AISOLATE_CHAT_RELEASE_URL
+              value: "https://aisolate.example.com"
           ports:
             - name: http
               containerPort: 3000
@@ -1080,8 +1083,17 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ui
-          image: aisolate/ui@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+          image: docker-public.sonatype.reportix.com/aisolate/ui@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
           imagePullPolicy: IfNotPresent
+          env:
+            - name: AISOLATE_UI_BACKEND_URL
+              value: "https://api.aisolate.example.com"
+            - name: AISOLATE_UI_OIDC_AUTHORITY
+              value: "https://keycloak.example.com/realms/aisolate"
+            - name: AISOLATE_UI_OIDC_CLIENT_ID
+              value: "aisolate-ui"
+            - name: AISOLATE_UI_CHAT_URL
+              value: "https://chat.example.com"
           ports:
             - name: http
               containerPort: 3000

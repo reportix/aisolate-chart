@@ -30,3 +30,11 @@ platform:
     image:
       registry: docker-public.sonatype.reportix.com
       digest: sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+  frontend:
+    image:
+      registry: docker-public.sonatype.reportix.com
+      digest: sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+  chat:
+    image:
+      registry: docker-public.sonatype.reportix.com
+      digest: sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff

@@ -44,9 +44,12 @@ at `/lending/mcp`, a 404 included, fails the test, since only the airlock pods t
 
 `chart/examples/example-values.yaml` is a production starting point; [chart/README.md](chart/README.md) lists every parameter.
 
-- **Images.** A published chart pulls every AIsolate image from `docker-public.sonatype.reportix.com`, pinned by tag to its
-  appVersion; set `digest` on an image to pin it harder (a digest wins over the tag). The UI's and the chat's have no default
-  registry, since they carry their deployment's URLs from their build: build each, then set its registry and its tag. The
+- **Images.** A published chart pulls every AIsolate image from `docker-public.sonatype.reportix.com`, the AIsolate UI's and
+  the chat's included, pinned by tag to its appVersion; set `digest` on an image to pin it harder (a digest wins over the tag).
+  The UI and the chat read their addresses from the pod's environment at start, which the chart sets: no image to build for
+  your hosts. An install that built its own drops `platform.frontend.image` and `platform.chat.image` from its values and moves
+  what was a build argument to `platform.frontend` (`oidcClientId`, `traceUrl`, `chatUrl`, `docsUrl`, `sourceUrl`) and
+  `platform.chat.airlockId`; an image built from AIsolate 0.1.58 or older keeps the addresses it was built with. The
   airlock and the tool server come twice, Java and Python (`platform.airlock`, `platform.toolServer`,
   `platform.airlockPython`, `platform.toolServerPython`): the controller runs an airlock on the pair of its code's language.
   `allowTags: false` makes every AIsolate image need its digest. For a private registry, `global.imageRegistry` reaches every image, the controller's pods
@@ -62,8 +65,10 @@ at `/lending/mcp`, a 404 included, fails the test, since only the airlock pods t
   neither mapped nor proxied is `Invalid`. `proxy.domains` names the hostnames the egress proxy may reach; a host on it needs no
   `hosts` entry.
 - **The Ingresses**, under `platform.ingress`: `host`, `publicUrl`, `className`, `tls` (on ingress-nginx the release host's certificate also covers
-  the Ingresses the controller renders) and `annotations` (cert-manager). With the UI also `platform.frontend.host` and `platform.backend.host`; its image carries the backend's URL and the operators' provider
-  from its build (`NEXT_PUBLIC_AISOLATE_URL`, `NEXT_PUBLIC_OIDC_AUTHORITY`), so build it for those hosts.
+  the Ingresses the controller renders) and `annotations` (cert-manager). With the UI also `platform.frontend.host` and `platform.backend.host`: the
+  UI calls the backend on that host and signs in at the issuer the backend validates the operators by, and a built version's
+  **Try it** opens the chart's chat (`platform.chat.enabled`) or `platform.frontend.chatUrl`; the chat calls the release on
+  `publicUrl`. On an `http://` `publicUrl` the UI and the chat accept `http://` addresses; on `https://`, none.
 - **A node pool**, `platform.scheduling`: node labels and tolerations for every pod of the release, the controller's included.
 - **Keys, where the chart is rendered without cluster access** (Argo CD, `helm template`): set
   `persistence.postgres.existingSecret`, `platform.audit.existingSecret`, `platform.credentials.existingSecret` and
@@ -89,7 +94,7 @@ The chart follows the fleet's deploy/release flow (the `release@1` component of 
 
 - **Every merge to `aisolate/aisolate` `main`** publishes its images to `docker-internal` as `<version>-<sha10>` and its
   `release-deploy` job writes those tags into `chart/values.yaml` on this repository's bot branch `next`, merged to `main`
-  by an auto-merged merge request. `main` therefore always installs the app's newest merge. Never edit the seven image
+  by an auto-merged merge request. `main` therefore always installs the app's newest merge. Never edit the nine image
   pins by hand.
 - **A release:**
   1. Tag the release in the app repository (`aisolate/aisolate`), bare semver; its pipeline publishes the images to

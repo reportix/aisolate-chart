@@ -1,4 +1,4 @@
-# The smallest production install: digests.yaml's five AIsolate images, the users' identity provider, everything else default.
+# The smallest production install: digests.yaml's AIsolate images, the users' identity provider, everything else default.
 platform:
   identity:
     issuerUri: https://idp.example.com/realms/customer
