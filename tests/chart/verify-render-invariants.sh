@@ -407,12 +407,14 @@ for image in frontend:aisolate/ui chat:aisolate/chat; do
   grep -qE -x "docker-(public|internal|releases|internal-releases)\.sonatype\.reportix\.com ${image#*:}" <<<"$pinned" || fail "platform.${image%%:*}.image is '$pinned': release-deploy finds ${image#*:} on a Sonatype channel alone"
 done
 
-echo "the AIsolate UI's links (platform.frontend.traceUrl, chatUrl, docsUrl, sourceUrl): an http:// one is refused at render on an https:// release, whose UI would refuse it at start and never become ready, and reaches the UI on an http:// release"
+echo "the AIsolate UI's links (platform.frontend.traceUrl, chatUrl, docsUrl, sourceUrl): an http: one is refused at render on an https:// release, whose UI would refuse it at start and never become ready, and reaches the UI on an http:// release"
 for key in traceUrl chatUrl docsUrl sourceUrl; do
   for scheme in http HTTP; do
     refused "platform.frontend.$key must be an https: URL on an https: release (the AIsolate UI refuses http: links there)" --values "$values/full.yaml" --set "platform.frontend.$key=$scheme://links.example.com/{trace_id}"
   done
 done
+# Without the slashes too: the UI's URL parser reads http:host/… as an http: URL.
+refused "platform.frontend.traceUrl must be an https: URL on an https: release (the AIsolate UI refuses http: links there)" --values "$values/full.yaml" --set 'platform.frontend.traceUrl=http:links.example.com/{trace_id}'
 plain_links=$(render_with --values "$values/full.yaml" --set platform.ingress.publicUrl=http://aisolate.example.com --set 'platform.frontend.traceUrl=http://trace.example.com/trace/{trace_id}' \
   --set platform.frontend.chatUrl=http://chat.elsewhere.example.com --set platform.frontend.docsUrl=http://docs.example.com --set platform.frontend.sourceUrl=http://git.example.com/aisolate)
 [ "$(ui_set "$plain_links")$(echo "$plain_links" | webenv ui AISOLATE_UI_CHAT_URL)" = "aisolate-ui http://trace.example.com/trace/{trace_id} http://docs.example.com http://git.example.com/aisolate http://chat.elsewhere.example.com" ] \
