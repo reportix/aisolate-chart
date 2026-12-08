@@ -89,6 +89,12 @@ port: 8080
 {{- if .Values.platform.identity.operators.issuerUri }}{{ .Values.platform.identity.operators.issuerUri }}
 {{- else if .Values.platform.keycloak.enabled }}{{ include "aisolate.keycloakRealm" (dict "realm" .Values.platform.keycloak.realms.operators.name "context" $) }}{{ end -}}
 {{- end -}}
+{{/* The issuer of the operators' tokens: the operators' provider's when it has one of its own, else the shared provider's. The
+     backend validates the operators' tokens by it and the AIsolate UI signs in at it, from this one place, so the two never
+     differ. */}}
+{{- define "aisolate.identity.operators.issuer" -}}
+{{- include "aisolate.identity.operators.issuerUri" . | default (include "aisolate.identity.issuerUri" .) -}}
+{{- end -}}
 {{/* The backend's keys: the operators' provider's when it has one of its own, else the shared provider's. */}}
 {{- define "aisolate.identity.operators.jwkSetUri" -}}
 {{- if .Values.platform.identity.operators.issuerUri }}{{ .Values.platform.identity.operators.jwkSetUri }}
@@ -117,6 +123,22 @@ port: 8080
 {{/* The scheme every public host is served on: the release's. */}}
 {{- define "aisolate.scheme" -}}
 {{- (urlParse .Values.platform.ingress.publicUrl).scheme -}}
+{{- end -}}
+
+{{/* The browser origins the airlock pods answer: platform.airlock.corsAllowedOrigins, a comma-separated list, as set; with the
+     chart's chat, its entries in their order and the chat's origin last, since its page calls discovery and the airlocks from
+     there. Entries are compared trimmed, as the pods read them, so a listed chat's origin is not added twice. */}}
+{{- define "aisolate.airlock.corsAllowedOrigins" -}}
+{{- $listed := .Values.platform.airlock.corsAllowedOrigins | default "" -}}
+{{- if .Values.platform.chat.enabled -}}
+{{- $origins := list -}}
+{{- range splitList "," $listed }}{{ with trim . }}{{ $origins = append $origins . }}{{ end }}{{ end -}}
+{{- $chat := printf "%s://%s" (include "aisolate.scheme" .) .Values.platform.chat.host -}}
+{{- if not (has $chat $origins) }}{{ $origins = append $origins $chat }}{{ end -}}
+{{- join "," $origins -}}
+{{- else -}}
+{{- $listed -}}
+{{- end -}}
 {{- end -}}
 
 {{/* The restricted Pod Security Standard, for every AIsolate container. */}}
@@ -247,7 +269,8 @@ spec:
       storage: {{ .size | quote }}
 {{- end -}}
 
-{{/* A Next.js pod behind an Ingress on 3000 with no ServiceAccount token: the AIsolate UI and the sample chat. */}}
+{{/* A Next.js pod behind an Ingress on 3000 with no ServiceAccount token: the AIsolate UI and the sample chat. .env, a list of
+     {name, value}: the addresses the image reads from the pod's environment at start. */}}
 {{- define "aisolate.web" -}}
 apiVersion: apps/v1
 kind: Deployment
@@ -280,6 +303,13 @@ spec:
         - name: {{ .name }}
           image: {{ include "aisolate.image" (dict "imageRoot" .image "context" .context) }}
           imagePullPolicy: {{ .image.pullPolicy }}
+          {{- with .env }}
+          env:
+            {{- range . }}
+            - name: {{ .name }}
+              value: {{ .value | quote }}
+            {{- end }}
+          {{- end }}
           ports:
             - name: http
               containerPort: 3000

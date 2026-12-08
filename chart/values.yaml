@@ -77,7 +77,7 @@ platform:
     replicas: 1
     ## @param platform.airlock.runtimeClassName RuntimeClass of every pod the controller renders (airlock, MCP server, discovery); empty: the cluster's default
     runtimeClassName: ""
-    ## @param platform.airlock.corsAllowedOrigins Browser origins the airlock pods answer, e.g. the chat's (with platform.chat.enabled, the origin of platform.chat.host)
+    ## @param platform.airlock.corsAllowedOrigins Browser origins the airlock pods answer, comma-separated; with platform.chat.enabled the chart adds the chat's origin itself, so list the other browser clients' here
     corsAllowedOrigins: ""
     ## @param platform.airlock.resources [object] Requests and limits of every airlock and discovery pod (cpu, memory, ephemeral-storage: the fetched code lands in /tmp, at most 2Gi): one airlock's code or load must not starve its node
     resources:
@@ -413,13 +413,23 @@ platform:
   frontend:
     ## @param platform.frontend.host AIsolate UI host (headless=false)
     host: ui.aisolate.example.com
+    ## @param platform.frontend.oidcClientId The AIsolate UI's client at the operators' identity provider (AISOLATE_UI_OIDC_CLIENT_ID)
+    oidcClientId: aisolate-ui
+    ## @param platform.frontend.traceUrl A trace viewer's address with {trace_id} in it, for an audit event's View trace, https: on an https: release; empty: no link
+    traceUrl: ""
+    ## @param platform.frontend.chatUrl Where a built version's Try it opens, https: on an https: release; empty: the chart's chat (platform.chat.enabled), else a row offers its endpoint to copy
+    chatUrl: ""
+    ## @param platform.frontend.docsUrl The Help menu's Documentation, https: on an https: release; empty: the docs on aisolate.ai
+    docsUrl: ""
+    ## @param platform.frontend.sourceUrl The Help menu's Source (AGPL-3.0 section 13), https: on an https: release; empty: AIsolate's repository; a fork's install names its own
+    sourceUrl: ""
     image:
-      ## @param platform.frontend.image.registry AIsolate UI image registry, empty until the UI image is published: for the image you build for your hosts, set its registry and its digest
-      registry: ""
-      ## @param platform.frontend.image.repository AIsolate UI image repository; the image carries the backend's URL and the operators' identity provider from its build (NEXT_PUBLIC_AISOLATE_URL, NEXT_PUBLIC_OIDC_AUTHORITY)
+      ## @param platform.frontend.image.registry AIsolate UI image registry; the default is the public one, whose image the chart pins by tag
+      registry: docker-public.sonatype.reportix.com
+      ## @param platform.frontend.image.repository AIsolate UI image repository: the image reads the backend's URL and the operators' identity provider from the pod's environment at start, which the chart sets
       repository: aisolate/ui
-      ## @param platform.frontend.image.tag AIsolate UI image tag, used only with allowTags; empty: the chart's appVersion
-      tag: ""
+      ## @param platform.frontend.image.tag AIsolate UI image tag: the deploy flow keeps it at AIsolate's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
+      tag: "0.1.58"
       ## @param platform.frontend.image.digest AIsolate UI image digest (sha256:…), optional; wins over the tag
       digest: ""
       ## @param platform.frontend.image.pullPolicy AIsolate UI image pull policy
@@ -431,15 +441,17 @@ platform:
   chat:
     ## @param platform.chat.enabled Install the AIsolate chat, the sample client, on its own host, with or without the AIsolate UI
     enabled: false
-    ## @param platform.chat.host The chat's host; add its origin to platform.airlock.corsAllowedOrigins
+    ## @param platform.chat.host The chat's host; the chart adds its origin to the browser origins the airlock pods answer (platform.airlock.corsAllowedOrigins)
     host: chat.aisolate.example.com
+    ## @param platform.chat.airlockId The airlock the chat preselects; empty: the person picks one
+    airlockId: ""
     image:
-      ## @param platform.chat.image.registry Chat image registry, empty until the chat image is published: for the image you build for its host, set its registry and its digest
-      registry: ""
-      ## @param platform.chat.image.repository Chat image repository; the image carries the release's URL from its build (NEXT_PUBLIC_AISOLATE_URL, a build arg of its Dockerfile)
+      ## @param platform.chat.image.registry Chat image registry; the default is the public one, whose image the chart pins by tag
+      registry: docker-public.sonatype.reportix.com
+      ## @param platform.chat.image.repository Chat image repository: the image reads the release's URL from the pod's environment at start, which the chart sets
       repository: aisolate/chat
-      ## @param platform.chat.image.tag Chat image tag, used only with allowTags; empty: the chart's appVersion
-      tag: ""
+      ## @param platform.chat.image.tag Chat image tag: the deploy flow keeps it at AIsolate's newest main (docker-internal, <version>-<sha10>) and a release promotes it to the release's version
+      tag: "0.1.58"
       ## @param platform.chat.image.digest Chat image digest (sha256:…), optional; wins over the tag
       digest: ""
       ## @param platform.chat.image.pullPolicy Chat image pull policy

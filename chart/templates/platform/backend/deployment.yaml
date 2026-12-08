@@ -67,7 +67,7 @@ spec:
                   name: {{ .Values.persistence.postgres.existingSecret | default "db" }}
                   key: password
             - name: AISOLATE_ISSUER_URI
-              value: {{ include "aisolate.identity.operators.issuerUri" . | default (include "aisolate.identity.issuerUri" .) | quote }}
+              value: {{ include "aisolate.identity.operators.issuer" . | quote }}
             - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI
               {{- /* The shared provider's keys only when the issuer is shared: never the other realm's. */}}
               value: {{ include "aisolate.identity.operators.jwkSetUri" . | quote }}

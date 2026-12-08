@@ -371,6 +371,73 @@ echo "$ui" | yq -N 'select(.metadata.name == "chat" or .metadata.name == "keyclo
 jq -e '([.panels[].datasource.type] | unique) == ["prometheus"] and ([.templating.list[] | select(.type == "datasource") | .query] == ["prometheus"])' chart/examples/grafana-dashboard.json >/dev/null \
   || fail "chart/examples/grafana-dashboard.json reads more than Prometheus"
 
+echo "the AIsolate UI and the chat take their addresses from the chart: the UI signs in at the issuer the backend validates the operators by, calls the backend's host and opens the chart's chat or platform.frontend.chatUrl; the chat calls the release; each may use http:// on an http:// release alone; both images are pinned on a channel release-deploy finds"
+webenv() { yq -N "select(.kind == \"Deployment\" and .metadata.name == \"$1\") | .spec.template.spec.containers[0].env[]? | select(.name == \"$2\") | .value"; }
+shared_issuer=$(render_with "${ui_args[@]}" --set platform.identity.operators.issuerUri=)
+for doc in "$ui" "$full" "$shared_issuer"; do
+  authority=$(echo "$doc" | webenv ui AISOLATE_UI_OIDC_AUTHORITY)
+  [ -n "$authority" ] && [ "$authority" = "$(issuer "$doc")" ] || fail "the AIsolate UI signs in at '$authority', not at the issuer the backend validates the operators by: '$(issuer "$doc")'"
+done
+[ "$(echo "$ui" | webenv ui AISOLATE_UI_BACKEND_URL)" = https://api.aisolate.example.com ] || fail "the AIsolate UI does not call the backend at its host: $(echo "$ui" | webenv ui AISOLATE_UI_BACKEND_URL)"
+[ "$(echo "$full" | webenv ui AISOLATE_UI_CHAT_URL)" = https://chat.example.com ] || fail "a built version's Try it does not open the chart's chat: $(echo "$full" | webenv ui AISOLATE_UI_CHAT_URL)"
+[ -z "$(echo "$ui" | webenv ui AISOLATE_UI_CHAT_URL)" ] || fail "without the chat a built version's Try it opens one nobody installed: $(echo "$ui" | webenv ui AISOLATE_UI_CHAT_URL)"
+chat_url=https://chat.elsewhere.example.com
+for doc in "$(render_with --values "$values/full.yaml" --set platform.frontend.chatUrl=$chat_url)" "$(render_with "${ui_args[@]}" --set platform.frontend.chatUrl=$chat_url)"; do
+  [ "$(echo "$doc" | webenv ui AISOLATE_UI_CHAT_URL)" = $chat_url ] || fail "platform.frontend.chatUrl does not decide where Try it opens, with the chart's chat or without it: $(echo "$doc" | webenv ui AISOLATE_UI_CHAT_URL)"
+done
+ui_set() { for var in OIDC_CLIENT_ID TRACE_URL DOCS_URL SOURCE_URL; do echo "$1" | webenv ui "AISOLATE_UI_$var"; done | tr '\n' ' '; }
+[ "$(ui_set "$ui")" = "aisolate-ui " ] || fail "by default the AIsolate UI takes more than its client id aisolate-ui, or another: $(ui_set "$ui")"
+links=$(render_with "${ui_args[@]}" --set platform.frontend.oidcClientId=aisolate-operators --set 'platform.frontend.traceUrl=https://trace.example.com/trace/{trace_id}' \
+  --set platform.frontend.docsUrl=https://docs.example.com --set platform.frontend.sourceUrl=https://git.example.com/aisolate)
+[ "$(ui_set "$links")" = "aisolate-operators https://trace.example.com/trace/{trace_id} https://docs.example.com https://git.example.com/aisolate " ] || fail "the AIsolate UI does not take its client id, trace viewer and Help links from platform.frontend: $(ui_set "$links")"
+[ "$(echo "$full" | webenv chat AISOLATE_CHAT_RELEASE_URL)" = https://aisolate.example.com ] || fail "the chat does not call the release at platform.ingress.publicUrl: $(echo "$full" | webenv chat AISOLATE_CHAT_RELEASE_URL)"
+[ -z "$(echo "$full" | webenv chat AISOLATE_CHAT_AIRLOCK_ID)" ] || fail "the chat preselects an airlock nobody named: $(echo "$full" | webenv chat AISOLATE_CHAT_AIRLOCK_ID)"
+[ "$(render_with --values "$values/full.yaml" --set platform.chat.airlockId=acme-hr | webenv chat AISOLATE_CHAT_AIRLOCK_ID)" = acme-hr ] || fail "platform.chat.airlockId does not reach the chat"
+plain=$(render_with --values "$values/full.yaml" --set platform.ingress.publicUrl=http://aisolate.example.com)
+[ "$(echo "$plain" | webenv chat AISOLATE_CHAT_RELEASE_URL)" = http://aisolate.example.com ] || fail "the chat does not follow platform.ingress.publicUrl: $(echo "$plain" | webenv chat AISOLATE_CHAT_RELEASE_URL)"
+[ "$(echo "$plain" | webenv ui AISOLATE_UI_ALLOW_HTTP) $(echo "$plain" | webenv chat AISOLATE_CHAT_ALLOW_HTTP)" = "true true" ] || fail "on an http:// release the AIsolate UI and the chat may not use http://, which they are served on"
+[ -z "$(echo "$full" | webenv ui AISOLATE_UI_ALLOW_HTTP)$(echo "$full" | webenv chat AISOLATE_CHAT_ALLOW_HTTP)" ] || fail "on an https:// release the AIsolate UI or the chat may use http://"
+for doc in "$full" "$plain"; do
+  echo "$doc" | yq -N 'select(.kind == "Deployment" and (.metadata.name == "ui" or .metadata.name == "chat")) | .spec.template.spec.containers[0].env[]? | select(.value | tag != "!!str") | .name' | grep . && fail "the variables above are not strings: a pod's environment holds strings alone"
+done
+# release-deploy pins an image by its registry and repository, the four Sonatype channels counting as one: an image it does not
+# find fails the whole deploy, the other images' pins included.
+for image in frontend:aisolate/ui chat:aisolate/chat; do
+  pinned=$(yq -N ".platform.${image%%:*}.image | .registry + \" \" + .repository" chart/values.yaml)
+  grep -qE -x "docker-(public|internal|releases|internal-releases)\.sonatype\.reportix\.com ${image#*:}" <<<"$pinned" || fail "platform.${image%%:*}.image is '$pinned': release-deploy finds ${image#*:} on a Sonatype channel alone"
+done
+
+echo "the AIsolate UI's links (platform.frontend.traceUrl, chatUrl, docsUrl, sourceUrl): an http: one is refused at render on an https:// release, whose UI would refuse it at start and never become ready, and reaches the UI on an http:// release"
+for key in traceUrl chatUrl docsUrl sourceUrl; do
+  for scheme in http HTTP; do
+    refused "platform.frontend.$key must be an https: URL on an https: release (the AIsolate UI refuses http: links there)" --values "$values/full.yaml" --set "platform.frontend.$key=$scheme://links.example.com/{trace_id}"
+  done
+done
+# Without the slashes too: the UI's URL parser reads http:host/… as an http: URL.
+refused "platform.frontend.traceUrl must be an https: URL on an https: release (the AIsolate UI refuses http: links there)" --values "$values/full.yaml" --set 'platform.frontend.traceUrl=http:links.example.com/{trace_id}'
+plain_links=$(render_with --values "$values/full.yaml" --set platform.ingress.publicUrl=http://aisolate.example.com --set 'platform.frontend.traceUrl=http://trace.example.com/trace/{trace_id}' \
+  --set platform.frontend.chatUrl=http://chat.elsewhere.example.com --set platform.frontend.docsUrl=http://docs.example.com --set platform.frontend.sourceUrl=http://git.example.com/aisolate)
+[ "$(ui_set "$plain_links")$(echo "$plain_links" | webenv ui AISOLATE_UI_CHAT_URL)" = "aisolate-ui http://trace.example.com/trace/{trace_id} http://docs.example.com http://git.example.com/aisolate http://chat.elsewhere.example.com" ] \
+  || fail "on an http:// release the AIsolate UI does not take http:// links: $(ui_set "$plain_links")$(echo "$plain_links" | webenv ui AISOLATE_UI_CHAT_URL)"
+
+echo "the airlock pods' browser origins: platform.airlock.corsAllowedOrigins as set without the chat; with it, its entries in their order and the chat's origin on the release's scheme last, once"
+# The chat's page calls discovery, /v1/airlocks and each airlock's endpoint from its own origin: an install that sets only the
+# hosts must answer it, and an installer who listed it already must not get it twice.
+origins() { settings | yq -N '.aisolate.controller.corsAllowedOrigins'; }
+listed=' https://chat.example.com , https://a.example.com,'
+printf 'platform:\n  airlock:\n    corsAllowedOrigins: "%s"\n' "$listed" > "$TMPDIR_INV/listed.yaml"
+printf 'platform:\n  airlock:\n    corsAllowedOrigins: https://a.example.com\n' > "$TMPDIR_INV/other.yaml"
+[ "$(echo "$prod" | origins)" = "" ] || fail "without the chat the airlock pods answer origins nobody listed: '$(echo "$prod" | origins)'"
+o=$(render_with --values "$values/headless.yaml" --values "$TMPDIR_INV/listed.yaml" | origins)
+[ "$o" = "$listed" ] || fail "without the chat the airlock pods do not answer platform.airlock.corsAllowedOrigins as set: '$o'"
+[ "$(echo "$full" | origins)" = https://chat.example.com ] || fail "the airlock pods do not answer the chart's chat: '$(echo "$full" | origins)'"
+[ "$(echo "$chat_alone" | origins)" = https://chat.aisolate.example.com ] || fail "without the UI the airlock pods do not answer the chart's chat: '$(echo "$chat_alone" | origins)'"
+[ "$(echo "$plain" | origins)" = http://chat.example.com ] || fail "on an http:// release the airlock pods do not answer the chat on http://: '$(echo "$plain" | origins)'"
+o=$(render_with --values "$values/full.yaml" --values "$TMPDIR_INV/other.yaml" | origins)
+[ "$o" = https://a.example.com,https://chat.example.com ] || fail "the chat's origin does not follow the listed ones: '$o'"
+o=$(render_with --values "$values/full.yaml" --values "$TMPDIR_INV/listed.yaml" | origins)
+[ "$o" = https://chat.example.com,https://a.example.com ] || fail "a listed chat's origin comes twice, or a listed one is lost or moved: '$o'"
+
 echo "images: a digest that is not sha256: and 64 hex digits, a tag without allowTags and an open or half-named egress peer are refused; global.imageRegistry reaches every image"
 err=$(render_with --values "$values/headless.yaml" --set platform.controller.image.digest=sha256:aa 2>&1 >/dev/null) && fail "the chart rendered a short digest"
 echo "$err" | grep -q "is not sha256: and 64 hex digits" || fail "the render failed, but not on the digest format: $err"

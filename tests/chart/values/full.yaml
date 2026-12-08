@@ -1,6 +1,6 @@
 # Everything on, every option set once, so that one golden pins what each renders: the AIsolate UI, the chat, the chart's
-# own Keycloak with its demo users, the egress proxy, Monitoring, TLS and a node pool. No global registry: the UI and chat
-# images have none by default, and the invariants cover global.imageRegistry.
+# own Keycloak with its demo users, the egress proxy, Monitoring, TLS and a node pool. No global registry: the invariants cover
+# global.imageRegistry.
 headless: false
 global:
   imagePullSecrets: [registry-credentials]
@@ -42,15 +42,11 @@ platform:
     resources: {requests: {cpu: 1m}}
   frontend:
     host: ui.example.com
-    image:
-      digest: sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
     resources: {requests: {cpu: 1m}}
   chat:
     enabled: true
     host: chat.example.com
     hostAliases: [{ip: 10.96.0.10, hostnames: [aisolate.example.com, idp.example.com]}]
-    image:
-      digest: sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
     resources: {requests: {cpu: 1m}}
   keycloak:
     enabled: true
