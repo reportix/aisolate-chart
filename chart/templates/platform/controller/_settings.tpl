@@ -39,6 +39,7 @@ aisolate:
     identity:
       issuerUri: {{ include "aisolate.identity.issuerUri" . | quote }}
       jwkSetUri: {{ include "aisolate.identity.jwkSetUri" . | quote }}
+      tokenUri: {{ include "aisolate.identity.tokenUri" . | quote }}
       rolesClaim: {{ .Values.platform.identity.rolesClaim | quote }}
       egress:
 {{ include "aisolate.peer" (include "aisolate.identity.egress" . | fromYaml) | indent 8 }}

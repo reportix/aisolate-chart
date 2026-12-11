@@ -80,6 +80,10 @@ port: 8080
 {{- if .Values.platform.identity.jwkSetUri }}{{ .Values.platform.identity.jwkSetUri }}
 {{- else if and .Values.platform.keycloak.enabled (not .Values.platform.identity.issuerUri) }}{{ include "aisolate.keycloakJwks" (dict "realm" .Values.platform.keycloak.realms.users.name "context" $) }}{{ end -}}
 {{- end -}}
+{{- define "aisolate.identity.tokenUri" -}}
+{{- if .Values.platform.identity.tokenUri }}{{ .Values.platform.identity.tokenUri }}
+{{- else if and .Values.platform.keycloak.enabled (not .Values.platform.identity.issuerUri) }}http://keycloak.{{ .Release.Namespace }}.svc:8080/realms/{{ .Values.platform.keycloak.realms.users.name }}/protocol/openid-connect/token{{ end -}}
+{{- end -}}
 {{- define "aisolate.identity.egress" -}}
 {{- if .Values.platform.identity.egress }}{{ toYaml .Values.platform.identity.egress }}
 {{- else if and .Values.platform.keycloak.enabled (not .Values.platform.identity.issuerUri) }}{{ include "aisolate.keycloakPeer" . }}
