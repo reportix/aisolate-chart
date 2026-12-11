@@ -85,9 +85,9 @@ at `/lending/mcp`, a 404 included, fails the test, since only the airlock pods t
 stub model server, deploys one airlock without code (the `company-hr` template's documents), runs `helm test` and asks
 the airlock a question through the ingress as a Keycloak user, then deletes the cluster (`--keep` leaves it). It needs
 Docker 28 or newer (Docker Desktop on a laptop), kind, helm, kubectl 1.31 or newer, curl and jq, and the images
-`aisolate/controller:local` and `aisolate/airlock:local` built in the app repository:
-`./gradlew :apps:controller:bootJar :apps:airlock:bootJar`, then `docker build -t aisolate/<app>:local apps/<app>`.
-`--images <prefix>:<tag>` names others. `--context` runs on an existing cluster and changes it: it applies the CRDs,
+`aisolate/controller:local`, `aisolate/airlock:local` and `aisolate/keycloak:local` built in the app repository:
+`./gradlew :apps:controller:bootJar :apps:airlock:bootJar`, then `docker build -t aisolate/<app>:local apps/<app>`, and
+`docker build -t aisolate/keycloak:local docker/keycloak`. `--images <prefix>:<tag>` names others. `--context` runs on an existing cluster and changes it: it applies the CRDs,
 installs ingress-nginx when absent and leaves it, labels the namespace restricted, upgrades a release `aisolate` there
 and loads no images; give it a namespace you own on a cluster that can pull them. CI's manual `test_deploy` job runs it
 with the app's snapshot images from the internal registry: `AISOLATE_IMAGE_TAG`, a `<version>-<sha10>` of its `main`.
