@@ -310,6 +310,11 @@ echo "$err" | grep -q "platform.identity.operators.egress.port is required" || f
 named=$(render_with --values "$values/full.yaml" --set platform.identity.issuerUri=https://idp.example.com/realms/customer --set platform.identity.operators.issuerUri=https://idp-ops.example.com/realms/aisolate)
 [ "$(echo "$named" | settings_identity | jq -r '.issuerUri + " " + (.jwkSetUri // "") + " " + (.egress | length | tostring)')" = "https://idp.example.com/realms/customer  0" ] || fail "a named users' provider does not win over the chart's Keycloak: $(echo "$named" | settings_identity)"
 [ "$(issuer "$named") $(jwks "$named")" = "https://idp-ops.example.com/realms/aisolate " ] || fail "a named operators' provider does not win over the chart's Keycloak: $(issuer "$named") $(jwks "$named")"
+echo "identity: a connector's pod exchanges at platform.identity.tokenUri; with the chart's Keycloak and no issuerUri it is the users realm's token endpoint on Keycloak's Service, with an issuerUri and none set it is empty, a set one wins"
+[ "$(echo "$full" | settings_identity | jq -r '.tokenUri')" = "http://keycloak.aisolate.svc:8080/realms/acme/protocol/openid-connect/token" ] || fail "the pods do not take the in-cluster token endpoint of the chart's Keycloak: $(echo "$full" | settings_identity)"
+[ "$(echo "$named" | settings_identity | jq -r '.tokenUri')" = "" ] || fail "a named users' provider takes the chart's Keycloak token endpoint: $(echo "$named" | settings_identity)"
+tokened=$(render_with --values "$values/full.yaml" --set platform.identity.tokenUri=https://idp.example.com/token)
+[ "$(echo "$tokened" | settings_identity | jq -r '.tokenUri')" = "https://idp.example.com/token" ] || fail "platform.identity.tokenUri does not reach the controller's settings: $(echo "$tokened" | settings_identity)"
 err=$(render_with --values "$values/headless.yaml" --set platform.identity.issuerUri= 2>&1 >/dev/null) && fail "the chart rendered without any identity provider"
 echo "$err" | grep -q "platform.identity.issuerUri is required" || fail "the render failed, but not on the missing identity provider: $err"
 

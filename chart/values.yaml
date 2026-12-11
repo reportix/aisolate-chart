@@ -180,6 +180,8 @@ platform:
     issuerUri: ""
     ## @param platform.identity.jwkSetUri Where the pods fetch the provider's keys; the backend too unless operators.issuerUri is set; empty with the chart's Keycloak: its in-cluster Service
     jwkSetUri: ""
+    ## @param platform.identity.tokenUri Where a connector's pod exchanges a person's token; empty with the chart's Keycloak: its in-cluster Service; empty otherwise: the pod discovers it from the issuer
+    tokenUri: ""
     ## @param platform.identity.rolesClaim Dot path of the roles claim in the tokens: the UI roles and the roles the rules name (Entra ID app roles: roles; Okta: groups); the pods read it, the backend unless operators.rolesClaim is set
     rolesClaim: realm_access.roles
     ## @param platform.identity.egress [object] The provider as a NetworkPolicy peer, in the cluster or at a private address: namespaceSelector and podSelector, or cidr (/8 or longer), plus port (required); empty: Keycloak's, else public HTTPS
