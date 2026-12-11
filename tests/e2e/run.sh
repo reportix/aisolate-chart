@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The chart end to end on a cluster: installs it from this tree with tag-only images (allowTags), the chart's own
-# Keycloak as the users' identity provider and a stub model server, applies one Space and one Airlock (the company-hr
-# template's documents without their code: a headless install runs airlocks without code only), runs helm test, then
-# asks the airlock a question through the ingress as the realm's user john and expects the stub's reply as JSON.
+# Keycloak as the users' identity provider and a stub model server, applies one Space, one Airlock and its version v1
+# (the company-hr template's documents without their code: a headless install runs airlocks without code only), runs
+# helm test, then asks the airlock a question through the ingress as the realm's user john and expects the stub's reply
+# as JSON.
 # One line per step; the first FAIL prints the step's output with the pods, events and logs, and exits 1.
 # Needs helm, kubectl 1.31 or newer (wait --for=create), curl and jq, and for the kind cluster Docker 28 or newer and
 # kind; bash 3.2 will do.
@@ -12,9 +13,9 @@
 #                            ClusterRoles, IngressClass and admission webhook stay), labels the namespace restricted,
 #                            upgrades a release aisolate there and loads no images: give it a namespace you own on a
 #                            cluster that can pull them
-#   --images <prefix>:<tag>  the AIsolate images, <prefix>/<app>:<tag>; default aisolate:local, built on this Docker.
-#                            kind gets them loaded, pulled first when missing (never the tag local), and needs no pull
-#                            Secret
+#   --images <prefix>:<tag>  the AIsolate images, <prefix>/<app>:<tag>, Keycloak's among them; default aisolate:local,
+#                            built on this Docker. kind gets the controller's, the airlock's and Keycloak's loaded,
+#                            pulled first when missing (never the tag local), and needs no pull Secret
 #   --namespace <ns>         default aisolate-e2e; on a given context, deleted at the end if this run created it
 #   --keep                   delete nothing, to look around
 set -euo pipefail
@@ -106,13 +107,14 @@ create_cluster() {
   kind get kubeconfig --name "$cluster" >"$KUBECONFIG"
 }
 
-# The two images an airlock without code runs: the controller, and the airlock image of its pod and the discovery pods.
+# The images an airlock without code runs: the controller, the airlock image of its pod and the discovery pods, and
+# Keycloak, AIsolate's build of it, pinned in the internal registry, for which kind's node has no credentials.
 # Saved for the node's platform alone: kind load docker-image imports every platform a pulled image's index lists,
 # most of which the containerd image store never fetched, and fails.
 load_images() {
   local app image platform
   platform=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')
-  for app in controller airlock; do
+  for app in controller airlock keycloak; do
     image=$prefix/$app:$tag
     if ! docker image inspect "$image" >/dev/null 2>&1; then
       [ "$tag" != local ] || { echo "no image $image: build the images first (README.md, End-to-end test)"; return 1; }
@@ -197,11 +199,13 @@ EOF
 install_chart() {
   local sets=() pair
   for pair in controller:controller airlock:airlock toolServer:tool-server airlockPython:airlock-python \
-    toolServerPython:tool-server-python; do
+    toolServerPython:tool-server-python keycloak:keycloak; do
     sets+=(--set "platform.${pair%%:*}.image.registry=" --set "platform.${pair%%:*}.image.repository=$prefix/${pair#*:}"
       --set "platform.${pair%%:*}.image.tag=$tag")
   done
-  helm upgrade --install aisolate "$root/chart" --kube-context "$ctx" -n "$ns" --wait --timeout 10m "${sets[@]}" -f - <<EOF
+  # The CRDs are prepare_namespace's: Helm 4 applies crds/ server-side on a first install, which conflicts with them.
+  helm upgrade --install aisolate "$root/chart" --kube-context "$ctx" -n "$ns" --wait --timeout 10m --skip-crds \
+    "${sets[@]}" -f - <<EOF
 allowTags: true
 platform:
   ingress: {publicUrl: "http://$host"}
@@ -212,8 +216,8 @@ platform:
 EOF
 }
 
-# The company-hr template's space and airlock (docs/documents.md in the app repository) without its code, answering
-# with the stub; john (realm role employee) may ask it.
+# The company-hr template's space, airlock and version (docs/documents.md in the app repository) without its code,
+# answering with the stub; john (realm role employee) may ask it. The model and the prompt are the version's.
 deploy_airlock() {
   k -n "$ns" apply -f - <<EOF
 apiVersion: aisolate.dev/v1
@@ -234,6 +238,13 @@ spec:
   displayName: HR contracts
   description: "Employment contracts: position, pay, working time, notice and confidentiality."
   access: {roles: [employee], callers: ["*"]}
+---
+apiVersion: aisolate.dev/v1
+kind: AirlockVersion
+metadata: {name: hr-contracts-v1}
+spec:
+  airlock: hr-contracts
+  version: v1
   llm: stub
   prompt: >-
     You are the Acme contracts assistant. Answer only from the employment contract passages provided to you;
@@ -241,7 +252,7 @@ spec:
 EOF
   k -n "$ns" wait --for=create deployment/aisolate-discovery --timeout=120s
   k -n "$ns" rollout status deployment/aisolate-discovery --timeout=300s
-  k -n "$ns" wait --for=jsonpath='{.status.phase}'=Ready airlock/hr-contracts --timeout=300s
+  k -n "$ns" wait --for=jsonpath='{.status.phase}'=Ready airlockversion/hr-contracts-v1 --timeout=300s
   k -n "$ns" wait --for=condition=Ready pod -l aisolate.dev/airlock=hr-contracts --timeout=60s
 }
 
@@ -272,11 +283,12 @@ ask_airlock() {
   # The discovery pods read the airlocks from a mounted ConfigMap, which the kubelet refreshes within about a minute.
   for _ in $(seq 1 40); do
     endpoint=$(through_ingress -sf "http://$host/v1/airlocks" -H "Authorization: Bearer $token" \
-      | jq -r '.[] | select(.id == "hr-contracts") | .endpoint') && [ -n "$endpoint" ] && break
+      | jq -r '.[] | select(.id == "hr-contracts") | .versions[] | select(.version == "v1") | .endpoint // empty') \
+      && [ -n "$endpoint" ] && break
     sleep 3
   done
-  echo "discovery: hr-contracts at $endpoint"
-  [ "$endpoint" = "http://$host/v1/spaces/hr-space/airlocks/hr-contracts/chat" ]
+  echo "discovery: hr-contracts v1 at $endpoint"
+  [ "$endpoint" = "http://$host/v1/spaces/hr-space/airlocks/hr-contracts/versions/v1/chat" ]
   # The ingress controller routes to a new airlock pod seconds after it is ready: a request without a token gets 401 then.
   for _ in $(seq 1 20); do
     code=$(through_ingress -s -o /dev/null -w '%{http_code}' -X POST "$endpoint" -H 'Content-Type: application/json' -d '{}') \
@@ -295,13 +307,13 @@ if $own; then
     echo "note: this run reuses the kind cluster $cluster$($keep || echo ", and deletes it at the end")"
   fi
   step "kind cluster $cluster" create_cluster
-  step "images $prefix/controller:$tag and $prefix/airlock:$tag loaded" load_images
+  step "images $prefix/{controller,airlock,keycloak}:$tag loaded" load_images
 fi
 step "ingress-nginx" install_ingress
 step "namespace $ns (restricted) and the CRDs" prepare_namespace
 step "stub model server" deploy_stub
 step "chart installed: the controller and Keycloak ready" install_chart
-step "Space hr-space and Airlock hr-contracts: the discovery and airlock pods ready" deploy_airlock
+step "Space hr-space, Airlock hr-contracts and its version v1: the discovery and airlock pods ready" deploy_airlock
 step "helm test" run_helm_test
 step "john asks hr-contracts through the ingress: the model's reply as JSON" ask_airlock
 echo "PASS e2e (${SECONDS}s)"
