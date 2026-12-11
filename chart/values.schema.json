@@ -260,6 +260,17 @@
                         }
                     }
                 },
+                "connectors": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "maxAnswerBytes": {
+                            "type": "number",
+                            "description": "The largest answer a connector takes from its tool server, in bytes; past it the call fails (too_large); a whole number from 1 to 2147483647, or the chart refuses it",
+                            "default": 262144
+                        }
+                    }
+                },
                 "airlockPython": {
                     "type": "object",
                     "additionalProperties": false,

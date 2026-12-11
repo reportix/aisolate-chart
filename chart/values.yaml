@@ -125,6 +125,11 @@ platform:
     ## @param platform.lending.maxAirlocks From how many airlocks one version may borrow tools; the controller and the backend both read it; a whole number from 1 to 2147483647, or the chart refuses it
     maxAirlocks: 8
   
+  ## Connectors: an airlock's version may reach a tool server of the organisation through a connector pod
+  connectors:
+    ## @param platform.connectors.maxAnswerBytes The largest answer a connector takes from its tool server, in bytes; past it the call fails (too_large); a whole number from 1 to 2147483647, or the chart refuses it
+    maxAnswerBytes: 262144
+  
   ## The Python runtimes: the airlock and tool server pods of an airlock whose code is Python
   ## (spec.jar.language: python), with the Java pods' pull policy, replicas and resources.
   airlockPython:

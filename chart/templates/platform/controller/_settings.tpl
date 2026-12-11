@@ -18,6 +18,10 @@
 {{- $lent := .Values.platform.lending.maxAirlocks }}
 {{- if not (and (has (kindOf $lent) (list "int64" "float64")) (eq (floor (float64 $lent)) (float64 $lent)) (le (float64 $lent) 2147483647.0)) }}{{ fail "platform.lending.maxAirlocks must be a whole number from 1 to 2147483647" }}{{ end -}}
 {{- if lt (float64 $lent) 1.0 }}{{ fail (printf "platform.lending.maxAirlocks is at least 1, not %d" ($lent | int64)) }}{{ end -}}
+{{- /* The controller binds it into a long and does not start below 1; above 2147483647 the chart refuses it as it does the others. A values file gives a float64, so check it whole first. */ -}}
+{{- $ans := .Values.platform.connectors.maxAnswerBytes }}
+{{- if not (and (has (kindOf $ans) (list "int64" "float64")) (eq (floor (float64 $ans)) (float64 $ans)) (le (float64 $ans) 2147483647.0)) }}{{ fail "platform.connectors.maxAnswerBytes must be a whole number from 1 to 2147483647" }}{{ end -}}
+{{- if lt (float64 $ans) 1.0 }}{{ fail (printf "platform.connectors.maxAnswerBytes is at least 1, not %d" ($ans | int64)) }}{{ end -}}
 aisolate:
   controller:
     namespace: {{ .Release.Namespace }}
@@ -62,6 +66,8 @@ aisolate:
       callsPerMinute: {{ $calls | int64 }}
     lending:
       maxAirlocks: {{ $lent | int64 }}
+    connectors:
+      maxAnswerBytes: {{ $ans | int64 }}
     scheduling:
       nodeSelector: {{ toJson .Values.platform.scheduling.nodeSelector }}
       tolerations: {{ toJson .Values.platform.scheduling.tolerations }}

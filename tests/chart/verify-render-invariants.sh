@@ -619,6 +619,17 @@ printf 'platform:\n  lending:\n    maxAirlocks: 2147483648\n' > "$TMPDIR_INV/len
 refuse "platform.lending.maxAirlocks must be a whole number from 1 to 2147483647" --values "$TMPDIR_INV/lending.yaml"
 refuse "/platform/lending/maxAirlocks" --set platform.lending.maxAirlocks=many
 
+echo "connectors: the controller's settings carry platform.connectors.maxAnswerBytes at 262144 by default and as set; one that is not a whole number from 1 to 2147483647 is refused, below 1 with the controller's own words"
+[ "$(echo "$prod" | settings | yq -N '.aisolate.controller.connectors.maxAnswerBytes')" = 262144 ] || fail "the controller's settings do not carry connectors.maxAnswerBytes at 262144: $(echo "$prod" | settings | yq -N '.aisolate.controller.connectors')"
+[ "$(render_with --values "$values/headless.yaml" --set platform.connectors.maxAnswerBytes=1024 | settings | yq -N '.aisolate.controller.connectors.maxAnswerBytes')" = 1024 ] || fail "platform.connectors.maxAnswerBytes=1024 does not reach the controller's settings"
+refuse "platform.connectors.maxAnswerBytes is at least 1, not 0" --set platform.connectors.maxAnswerBytes=0
+refuse "platform.connectors.maxAnswerBytes is at least 1, not -3" --set platform.connectors.maxAnswerBytes=-3
+printf 'platform:\n  connectors:\n    maxAnswerBytes: 2.5\n' > "$TMPDIR_INV/connectors.yaml"
+refuse "platform.connectors.maxAnswerBytes must be a whole number from 1 to 2147483647" --values "$TMPDIR_INV/connectors.yaml"
+printf 'platform:\n  connectors:\n    maxAnswerBytes: 2147483648\n' > "$TMPDIR_INV/connectors.yaml"
+refuse "platform.connectors.maxAnswerBytes must be a whole number from 1 to 2147483647" --values "$TMPDIR_INV/connectors.yaml"
+refuse "/platform/connectors/maxAnswerBytes" --set platform.connectors.maxAnswerBytes=many
+
 echo "helm test: the lending port of a Service named in test.lendingServices is probed and any HTTP answer, a 404 included, fails the probe; with the default none is probed"
 test_script() { yq -N 'select(.kind == "Pod" and .metadata.name == "aisolate-test-reachability") | .spec.containers[0].args[0]'; }
 # Here-strings: grep -q closing a pipe early would fail echo with SIGPIPE, which pipefail reads as no match
