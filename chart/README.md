@@ -139,9 +139,10 @@ reads the figure from its settings and refuses to start below 1, and the backend
 refuse a deploy, and a version saved in the AIsolate UI, past it. The figure is a whole number from 1 to 2147483647, or the chart
 refuses it.
 
-A connector takes at most `platform.connectors.maxAnswerBytes` bytes (262144 by default) as the answer of its tool server; past it
-the call fails with `too_large`. The controller reads the figure from its settings as `connectors.maxAnswerBytes` and refuses to
-start below 1. The figure is a whole number from 1 to 2147483647, or the chart refuses it.
+A connector, a version that lends the tools of a tool server of the organisation to other airlocks, takes at most
+`platform.connectors.maxAnswerBytes` bytes (262144 by default) as the answer of its tool server; past it the call fails with
+`too_large`. The controller reads the figure from its settings as `connectors.maxAnswerBytes` and refuses to start below 1. The
+figure is a whole number from 1 to 2147483647, or the chart refuses it.
 
 ## Observability
 

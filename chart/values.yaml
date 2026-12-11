@@ -125,7 +125,7 @@ platform:
     ## @param platform.lending.maxAirlocks From how many airlocks one version may borrow tools; the controller and the backend both read it; a whole number from 1 to 2147483647, or the chart refuses it
     maxAirlocks: 8
   
-  ## Connectors: an airlock's version may reach a tool server of the organisation through a connector pod
+  ## Connectors: a version may be a connector to a tool server of the organisation
   connectors:
     ## @param platform.connectors.maxAnswerBytes The largest answer a connector takes from its tool server, in bytes; past it the call fails (too_large); a whole number from 1 to 2147483647, or the chart refuses it
     maxAnswerBytes: 262144
