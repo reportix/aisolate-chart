@@ -107,6 +107,21 @@ spec:
                 type: "array"
               space:
                 type: "string"
+              toolServers:
+                items:
+                  properties:
+                    audience:
+                      type: "string"
+                    clientId:
+                      type: "string"
+                    id:
+                      type: "string"
+                    secretRef:
+                      type: "string"
+                    url:
+                      type: "string"
+                  type: "object"
+                type: "array"
             type: "object"
           status:
             properties:

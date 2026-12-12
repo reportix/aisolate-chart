@@ -40,6 +40,11 @@ spec:
             properties:
               airlock:
                 type: "string"
+              connector:
+                properties:
+                  toolServer:
+                    type: "string"
+                type: "object"
               description:
                 type: "string"
               draft:
@@ -167,11 +172,11 @@ spec:
             \ starting and ending with a letter or a digit"
           rule: "self.spec.version.matches('^[a-z0-9]([a-z0-9-]{0,29}[a-z0-9])?$')"
         - message: "spec.llm is required"
-          rule: "has(self.spec.gateway) || (has(self.spec.llm) && size(self.spec.llm)\
-            \ > 0)"
+          rule: "has(self.spec.gateway) || has(self.spec.connector) || (has(self.spec.llm)\
+            \ && size(self.spec.llm) > 0)"
         - message: "spec.prompt is required"
-          rule: "has(self.spec.gateway) || (has(self.spec.prompt) && size(self.spec.prompt)\
-            \ > 0)"
+          rule: "has(self.spec.gateway) || has(self.spec.connector) || (has(self.spec.prompt)\
+            \ && size(self.spec.prompt) > 0)"
         - message: "spec.gateway.models needs at least one model"
           rule: "!has(self.spec.gateway) || (has(self.spec.gateway.models) && size(self.spec.gateway.models)\
             \ > 0)"
@@ -180,6 +185,15 @@ spec:
             \ && !has(self.spec.jar) && !has(self.spec.draft))"
         - message: "spec.draft.testers is required"
           rule: "!has(self.spec.draft) || has(self.spec.draft.testers)"
+        - message: "spec.connector.toolServer is required"
+          rule: "!has(self.spec.connector) || (has(self.spec.connector.toolServer)\
+            \ && size(self.spec.connector.toolServer) > 0)"
+        - message: "a connector names no llm, prompt, code, draft or gateway"
+          rule: "!has(self.spec.connector) || (!has(self.spec.llm) && !has(self.spec.prompt)\
+            \ && !has(self.spec.jar) && !has(self.spec.draft) && !has(self.spec.gateway))"
+        - message: "spec.tools: a connector lists at least one tool"
+          rule: "!has(self.spec.connector) || (has(self.spec.tools) && size(self.spec.tools)\
+            \ > 0)"
     served: true
     storage: true
     subresources:

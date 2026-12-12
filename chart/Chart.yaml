@@ -14,7 +14,7 @@ sources:
 annotations:
   artifacthub.io/license: AGPL-3.0-only
 version: 0.2.33
-appVersion: "0.1.59"
+appVersion: "0.1.67"
 kubeVersion: ">=1.29.0-0"
 keywords: [
   aisolate,
